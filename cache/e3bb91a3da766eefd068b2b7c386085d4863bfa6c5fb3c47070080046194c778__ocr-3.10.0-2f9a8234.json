@@ -1,0 +1,15 @@
+{
+ "engine_version": "3.10.0",
+ "format": 1,
+ "lines": [],
+ "preprocessing": {
+  "CROP_DARK_DELTA": 60,
+  "CROP_EDGE_IGNORE_FRACTION": 0.01,
+  "CROP_MARGIN_FRACTION": 0.02,
+  "CROP_MIN_DARK_FRACTION": 0.005,
+  "MAX_LONG_EDGE": 2576,
+  "OCR_MIN_LINE_SCORE": 0.5,
+  "PREPROCESS_VERSION": "pp1"
+ },
+ "sha256": "e3bb91a3da766eefd068b2b7c386085d4863bfa6c5fb3c47070080046194c778"
+}

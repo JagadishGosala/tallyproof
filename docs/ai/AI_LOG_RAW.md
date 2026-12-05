@@ -479,3 +479,38 @@
   - P6 has no target rate. Updated the test that listed five mutations and the rate test that looped over all of them.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-06 00:09 — E4: live synthetic read, eval --live, golden regression test
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Do E4 from docs/TASKS.md within its budget" / "Add tests/test_golden_regression.py (AC-43, AC-46 golden part); it must pass offline." / "Don't change rules or prompts to improve the numbers."
+- **What you produced:** `tests/test_golden_regression.py` (4 tests: AC-43 two, AC-46 golden part, AC-47); `cache/` 4 synthetic records (2 OCR, 2 primary); `docs/eval/report.md` from the live run; `docs/TRACEABILITY.md`. No code, rule or prompt changes. Calls: 14 `claude -p`, 14 Gemini (2 timed out at 60 s in `run eval/synthetic`). Tests: 1064 before; first run of the new file: 1 failed (AC-47, no synthetic cache), 3 passed; 1068 passed after.
+- **Uncertainties / assumptions you made:**
+  - Added the AC-47 test: it is in the E4 gate but was not in the request.
+  - The three golden tests passed on their first run; the cache they replay already existed.
+  - The synthetic second reads are not in `cache/` (timeouts); the synthetic step was not rerun.
+  - On the live extractions P3 is detected 5/6, below the AC-46 rate; the committed test asserts on the cached extractions.
+  - With no HIGH golden receipt the precision assertion would pass.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-06 00:16 — Cached eval report restored; live check note
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Regenerate docs/eval/report.md with `uv run tallyproof eval` (cached, reproducible)." / "Write docs/eval/live_check.md (short, computed numbers only)"
+- **What you produced:** `docs/eval/report.md` (cached; two runs identical; differs from the last commit in section 8 only), `docs/eval/live_check.md` (new; written by a scratchpad script from the two caches and the call log), `docs/TRACEABILITY.md` (REQ-46 evidence). No code changes, no model calls. Tests: 1068 passed before and after.
+- **Uncertainties / assumptions you made:**
+  - "Same" vendor/date/total means identical CSV text, not the golden scoring match.
+  - The planted-error results of the live run (P3 5/6) are not in `live_check.md`; they were not in the list requested.
+  - Rev-70 says only `docs/eval/report.md` is committed; `live_check.md` would need a Revisions row.
+  - The script that wrote the note is not in the repository.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-06 00:20 — P3 live result in live_check.md; Rev-72
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add the P3 live result (5/6) to live_check.md and apply Rev-72. Full pytest. STOP."
+- **What you produced:** `docs/eval/live_check.md` (P3 section: committed cache 7/7, live 5/6), `docs/SPEC.md` (REQ-46 sentence, Rev-72), `docs/TRACEABILITY.md`. No code changes, no model calls. Tests: 1068 passed before and after.
+- **Uncertainties / assumptions you made:**
+  - Showed the committed-cache P3 count next to the live one, for comparison.
+  - Put the Rev-72 sentence in REQ-46; the §1.1 table is unchanged because no constant is involved.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

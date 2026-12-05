@@ -1,0 +1,21 @@
+{
+ "backend": "claude-code",
+ "created_at": "2026-12-05T18:33:18+00:00",
+ "format": 1,
+ "model": "sonnet",
+ "prompt_version": "primary-v2",
+ "raw_text": "{\"vendor\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"date\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"currency\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"line_items\": [], \"subtotal\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"discount\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"service_charge\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"tax\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"rounding\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"total\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"paid\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"change\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"tax_rate\": {\"text\": null, \"lines\": [], \"null_reason\": \"not_printed\"}, \"tax_summary\": []}",
+ "request_meta": {
+  "ocr_lines": null,
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1100,
+   "content_width": 800,
+   "contrast": 0.0,
+   "sharpness": 0.0
+  },
+  "served_model": "claude-sonnet-5"
+ },
+ "role": "primary",
+ "sha256": "e8a429899049b3da50d4bc57b104824ce74ad6e73aed5299ce6f738410a46f77"
+}

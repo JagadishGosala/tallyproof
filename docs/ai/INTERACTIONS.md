@@ -1911,3 +1911,189 @@ On all 15 HIGH rows, both checks caught it: the total was no longer on its cited
 **Ready to commit:** the changed files plus `cache/`, `results/`, `docs/eval/`, `eval/synthetic/`, `.gitattributes` and the new evaluation modules and 
 … [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
 ````
+
+### 2026-12-06 00:02:12 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Do E4 from docs/TASKS.md within its budget: run `tallyproof run eval/synthetic --out out/synthetic` live once, then `tallyproof eval --live`. Add tests/test_golden_regression.py (AC-43, AC-46 golden part); it must pass offline. Show:
+- the live report.md
+- any golden receipt whose band or key values differ between the cached run and the live run
+- the pytest summary.
+Don't change rules or prompts to improve the numbers. Don't commit. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-06 00:04:31 · REPLY · session 4a8033d0
+
+````text
+The live evaluation is running (12 `claude -p` calls). I'll compare it with the cached run when it finishes.
+````
+
+### 2026-12-06 00:08:57 · PROMPT · session 4a8033d0
+
+````text
+<task-notification>
+<task-id>bve7x2dxj</task-id>
+<tool-use-id>toolu_01M8ecL8w5FC5U5fJrnELqy8</tool-use-id>
+<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bve7x2dxj.output</output-file>
+<status>completed</status>
+<summary>Background command "Run the live evaluation" completed (exit code 0)</summary>
+</task-notification>
+````
+
+### 2026-12-06 00:10:35 · REPLY · session 4a8033d0
+
+````text
+E4 is done and nothing is committed. The new tests pass offline, but **on the live reads P3 is detected on only 5 of 6 golden receipts**, below the AC-46 rate of 100 %. The test passes because it replays the committed cache, as AC-43 requires. I changed no code, rules or prompts.
+
+## Pytest
+`1068 passed, 1 deselected in 20.87s` (1064 before).
+
+The first run of [test_golden_regression.py](tests/test_golden_regression.py), before any live call, had 1 failure and 3 passes. The failure was AC-47, with no synthetic cache yet. The three golden tests passed straight away on the existing cache. I added the AC-47 test because it is in E4's gate, though you didn't list it.
+
+## Golden receipts: cached run vs live run
+**Band or key values differ**
+
+| Receipt | Cached | Live | What changed |
+|---|---|---|---|
+| X51005230657 | MEDIUM | **LOW** | The live read added a subtotal (7.95, correct) and tax summary rows adding to 0.90 against a tax of 0.45 (`TAX_SUMMARY_MISMATCH`). Vendor, date and total are right, so this is a false flag. |
+| X51005568855 | HIGH | HIGH | Vendor `POPULAR BOOK` became `POPULAR BOOK CO. (M) SDN BHD`; both score as right. A discount of -28.35 also appeared. |
+
+That false flag makes 1 of 10, exactly the limit (`MAX_CLEAN_FALSE_FLAGS` = 1).
+
+**Other values that differ (same band)**
+- **X51005365187:** the live read wrote amounts with a space (`1 22`, `6 00`), so they don't parse. Tax is empty and 5 of 6 line amounts are unreadable.
+- **X51005444040:** tax 6.06 became empty (now wrong), and a discount of 0.00 appeared.
+
+The other 6 have the same band and values.
+
+**Undetected planted errors on the live reads**
+- **P3 and P6, X51005365187:** it stays MEDIUM because there are no line amounts left to add up.
+- **P5, X51005361923:** flagged but not detected, which meets the P5 target.
+
+P6 shows as not even "flagged" there. The total does get a new `NOT_GROUNDED` finding, but flagging counts new finding *codes* (SPEC Â§9.3) and that code was already present. The report's wording, "a finding appears", is looser than the rule.
+
+## Live `report.md`
+```markdown
+# TallyProof evaluation report
+
+## 1. How to read this
+
+- The golden set is 10 receipts, and HIGH covers vendor, date and total only, not line items.
+- Golden and synthetic figures come from a live run; its responses are in `out/eval-live/live-20261205T183431Z/cache/`.
+- "95% lower bound" is the lower end of the Wilson interval: with this few receipts, the true rate may be that low.
+
+## 2. Per-band precision on key values
+
+A receipt counts as right only if vendor, date and total are all right.
+
+| Band | Golden receipts (n) | Key values right |
+|---|---|---|
+| HIGH | 4 | 4/4 (100 %), 95% lower bound 51.0 % |
+| MEDIUM | 5 | 5/5 (100 %), 95% lower bound 56.6 % |
+| LOW | 1 | 1/1 (100 %), 95% lower bound 20.7 % |
+| FAILED | 0 | 0/0 (not measured) |
+
+HIGH is measured on n = 4 golden receipts; treat it as an early signal, not a rate.
+
+## 3. Per-field accuracy
+
+n is the number of golden receipts compared. Currency is compared only where the label has one. A FAILED receipt counts as wrong unless the label is empty.
+
+| Field | n | Right |
+|---|---|---|
+| vendor | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| date | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| currency | 7 | 7/7 (100 %), 95% lower bound 64.6 % |
+| subtotal | 10 | 8/10 (80 %), 95% lower bound 49.0 % |
+| tax | 10 | 7/10 (70 %), 95% lower bound 39.7 % |
+| total | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| line_items | 10 | 7/10 (70 %), 95% lower bound 39.7 % |
+
+## 4. HIGH rows outside the golden set
+
+11 HIGH rows have no golden label, so nothing here says whether they are right.
+
+- X51005230605.jpg: not measured
+- X51005230616.jpg: not measured
+- X51005361912.jpg: not measured
+- X51005433548.jpg: not measured
+- X51005442322.jpg: not measured
+- X51005442334.jpg: not measured
+- X51005444044.jpg: not measured
+- X51005444046.jpg: not measured
+- X51005447842.jpg: not measured
+- X51005447859.jpg: not measured
+- X510055
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````
+
+### 2026-12-06 00:15:45 · PROMPT · session 4a8033d0
+
+````text
+1. Regenerate docs/eval/report.md with `uv run tallyproof eval` (cached, reproducible).
+2. Write docs/eval/live_check.md (short, computed numbers only): date, models, calls made, and for the 10 golden receipts how many kept the same band and the same vendor/date/total between the cached and live runs (list any that differ). Include the synthetic blank/noise outcome and the Gemini timeout.
+3. Show the golden-regression test result and full pytest summary. STOP.
+````
+
+### 2026-12-06 00:16:46 · REPLY · session 4a8033d0
+
+````text
+Written for: reviewers of the public repository (`live_check.md`).
+
+Both reports are in place. I made no model calls and committed nothing.
+
+**Golden regression test**
+```
+tests/test_golden_regression.py::test_every_high_golden_receipt_has_the_key_values_right PASSED [ 25%]
+tests/test_golden_regression.py::test_clean_golden_receipts_are_rarely_flagged PASSED [ 50%]
+tests/test_golden_regression.py::test_planted_errors_on_golden_receipts PASSED [ 75%]
+tests/test_golden_regression.py::test_synthetic_images_give_no_values PASSED [100%]
+============================== 4 passed in 0.50s ==============================
+```
+
+**Full suite:** `1068 passed, 1 deselected in 18.67s`
+
+**[report.md](docs/eval/report.md):** regenerated from the cache, and two runs gave identical files. It differs from your last commit only in section 8: both synthetic images now show FAILED with every value cell empty.
+
+**[live_check.md](docs/eval/live_check.md)**
+- **Same band:** 9 of 10. X51005230657 went from MEDIUM to LOW.
+- **Same vendor, date and total:** 9 of 10. On X51005568855 the vendor `POPULAR BOOK` became `POPULAR BOOK CO. (M) SDN BHD`.
+- **Calls:** 14 `claude -p` and 14 Gemini. The only failures were the 2 Gemini timeouts in the synthetic run.
+- **Synthetic images:** FAILED with empty values, both live and from the committed cache.
+
+**Two things to decide**
+1. **P3 on the live reads:** `live_check.md` leaves out that a removed line item was detected on only 5 of 6 golden receipts, because it wasn't on your list. The regenerated `report.md` shows cached figures only, so the result now appears only in the AI log. I recommend adding one line for it to `live_check.md`, so the public record doesn't show just the passing rate.
+2. **Rev-70:** it says only `docs/eval/report.md` is committed. Proposed Revisions text, not applied:
+   > **Rev-72** (Â§1.1, REQ-46): `docs/eval/live_check.md`, a short dated comparison of one live run with the committed cache, is also committed. It is not reproducible from the repository, and `eval` does not write it.
+````
+
+### 2026-12-06 00:19:42 · PROMPT · session 4a8033d0
+
+````text
+Add the P3 live result (5/6) to live_check.md and apply Rev-72. Full pytest. STOP.
+````
+
+### 2026-12-06 00:20:26 · REPLY · session 4a8033d0
+
+````text
+I added the P3 result to [live_check.md](docs/eval/live_check.md) and applied Rev-72. The full suite gives `1068 passed, 1 deselected in 16.90s`. I made no model calls and committed nothing.
+
+**New section in `live_check.md`**
+> ## Planted error P3: a line item removed
+> The target is detection on 100% of the receipts it applies to. The regression test asserts it on the committed cache; the live reads do not reach it.
+>
+> | Reads | Detected / applicable | Not detected |
+> |---|---|---|
+> | Committed cache | 7/7 | none |
+> | Live run | 5/6 | X51005365187.jpg (stays MEDIUM) |
+
+I put the committed-cache count beside the live one for comparison.
+
+**Rev-72:** added to the Revisions table in [SPEC.md](docs/SPEC.md), with one sentence in REQ-46.
+
+The same receipt also missed P6 on the live reads (8 of 9). P6 has no target, and I didn't add it to the file.
+
+**Ready to commit:** `docs/SPEC.md`, `docs/TRACEABILITY.md`, `docs/ai/AI_LOG_RAW.md`, `docs/eval/report.md`, `docs/eval/live_check.md`, `tests/test_golden_regression.py` and the 4 new files in `cache/`. `docs/ai/INTERACTIONS.md` also shows as modified; I didn't edit it.
+````

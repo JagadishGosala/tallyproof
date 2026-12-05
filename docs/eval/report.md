@@ -96,8 +96,8 @@ What this does not show:
 
 ## 8. Synthetic blank and noise images
 
-- blank.png: not measured (no cached response)
-- noise.png: not measured (no cached response)
+- blank.png: FAILED, every value cell empty
+- noise.png: FAILED, every value cell empty
 
 ## 9. Disclosure
 
