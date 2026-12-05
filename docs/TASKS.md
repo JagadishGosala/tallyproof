@@ -69,7 +69,7 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
 - Gate: human review of the note.
 
 **C1 Ingest, preprocess, OCR** · TF · depends on: A3, C0
-- Files: `tallyproof/ingest.py`, `tallyproof/preprocess.py`, `tallyproof/ocr.py`, `tallyproof/config.py` (crop constants), `tests/test_ingest.py`, `tests/test_preprocess.py`, `tests/test_ocr.py`, `tests/builders.py`.
+- Files: `tallyproof/ingest.py`, `tallyproof/preprocess.py`, `tallyproof/ocr.py`, `tallyproof/config.py` (crop constants), `tests/test_ingest.py`, `tests/test_preprocess.py`, `tests/test_ocr.py`, `tests/builders.py`, `pyproject.toml`, `uv.lock`.
 - Done when: REQ-01–REQ-08 at module level; OCR engine injectable.
 - Gate: AC-01 and AC-02 (ingest-level asserts), AC-03, AC-04, AC-06, AC-07 (OCR part).
 

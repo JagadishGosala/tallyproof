@@ -1,0 +1,33 @@
+[project]
+name = "tallyproof"
+version = "0.1.0"
+description = "Extracts receipt/invoice data from images, validates it, and assigns evidence-based confidence bands."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pydantic>=2.7",
+    "pillow>=10.3",
+    "numpy>=1.26",
+    "google-genai>=1.0",
+]
+
+[project.scripts]
+tallyproof = "tallyproof.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.2"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tallyproof"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# REQ-52: live tests (network / `claude`) are deselected by default; run them with `-m live`.
+addopts = "-m 'not live'"
+markers = [
+    "live: needs network or the `claude` CLI; deselected by default (run with `uv run pytest -m live`)",
+]

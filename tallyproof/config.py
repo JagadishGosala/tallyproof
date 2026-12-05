@@ -1,0 +1,72 @@
+"""All model ids, thresholds, tolerances, paths and timeouts (REQ-51; SPEC §1.1).
+
+No other module may define these values. Constants marked `None` are fixed by a later task.
+"""
+
+from decimal import Decimal
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+# --- Ingest and preprocessing (REQ-01, REQ-04) ---
+IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"})
+MAX_LONG_EDGE = 2576
+CROP_DARK_DELTA = None  # set in task C1 from spike C0
+CROP_MIN_DARK_FRACTION = None  # set in task C1 from spike C0
+CROP_MARGIN_FRACTION = None  # set in task C1 from spike C0
+
+# --- OCR (REQ-07) ---
+OCR_MIN_LINE_SCORE = 0.50
+
+# --- Models and backends (REQ-11, REQ-12, REQ-14, REQ-15) ---
+PRIMARY_BACKEND = "claude-code"
+CLAUDE_MODEL = "sonnet"
+SECOND_BACKEND = "gemini"
+GEMINI_MODEL = None  # fixed in spike C0
+PARALLELISM = 2
+CLAUDE_TIMEOUT_S = 180
+GEMINI_TIMEOUT_S = 60
+GEMINI_RETRY_MAX_WAIT_S = 30
+
+# --- Paths (REQ-17, REQ-42–REQ-49) ---
+CACHE_DIR = PROJECT_ROOT / "cache"
+SAMPLES_DIR = PROJECT_ROOT / "data" / "receipts"
+GOLDEN_DIR = PROJECT_ROOT / "eval" / "golden"
+SYNTHETIC_DIR = PROJECT_ROOT / "eval" / "synthetic"
+
+# --- Arithmetic and plausibility tolerances (SPEC §6) ---
+AMOUNT_TOLERANCE = Decimal("0.01")
+LINE_TOLERANCE = Decimal("0.01")
+ROUNDING_MAX = Decimal("0.05")
+TAX_TOLERANCE = Decimal("0.02")
+ALLOWED_TAX_RATES = frozenset({Decimal("0"), Decimal("6")})  # percent
+AGREE_AMOUNT_TOLERANCE = Decimal("0.00")
+
+# --- Text matching (SPEC §6.2, §6.5, §9.2) ---
+GROUND_TEXT_MIN_RATIO = 0.80
+VENDOR_MATCH_MIN_RATIO = 0.80
+# Tokens dropped after punctuation removal ("(M)" becomes "M"); parenthesised text
+# containing a digit (registration numbers) is dropped by the normalisation rule itself.
+VENDOR_STOPWORDS = frozenset({"SDN", "BHD", "BERHAD", "M"})
+
+# --- Currency and dates (SPEC §5.4, §6.4) ---
+CURRENCY_MARKERS = {"RM": "MYR", "MYR": "MYR"}
+# Units that may trail a printed quantity, matched case-insensitively.
+QUANTITY_UNITS = frozenset(
+    {"KG", "G", "L", "ML", "PC", "PCS", "EA", "UNIT", "UNITS", "PKT", "NOS", "BOX"}
+)
+# Matched only when printed in uppercase or after a space (a lowercase l looks like the digit 1).
+LITRE_UNITS = frozenset({"L", "ML"})
+DATE_ORDER = "DMY"
+FUTURE_DATE_SLACK_DAYS = 1
+
+# --- Evaluation targets (REQ-44, REQ-47) ---
+HIGH_MIN_PRECISION = 1.0
+MAX_CLEAN_FALSE_FLAGS = 1
+PLANTED_MIN_DETECTION = {
+    "P1": 1.0,  # detected
+    "P2": 1.0,  # detected
+    "P3": 1.0,  # detected
+    "P4": 1.0,  # detected
+    "P5": 1.0,  # flagged
+}

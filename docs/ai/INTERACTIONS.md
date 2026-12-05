@@ -221,3 +221,171 @@ Both changes are in, and the 10 golden files in `eval/golden/` already match the
 
 Counts are unchanged: 54 REQs, 54 ACs, 20 tasks. I've appended an AI log entry.
 ````
+
+### 2026-12-05 20:41:12 · PROMPT · session b27d52ab
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+
+<pasted_content id="0dcf">
+Implement Batch A from docs/TASKS.md (A1, A2, A3), following docs/SPEC.md and the process in CLAUDE.md. Do not start Batch B.
+
+For each task, in order:
+1. Write the tests for its gate ACs (A1: AC-51, AC-40 help part; A2: AC-49, AC-27 parse_date table; A3: AC-09, AC-32 schema part), run them and show me the failing output.
+2. Implement until they pass, then run the full `uv run pytest` and show the output.
+
+Include the amount formats that actually appear on our receipts in the money tests: "RM5.35", "RM 263.02", "1,234.50", "-0.42", "3.00-", "(.00)", ".65"; "53.50*2" must not parse as an amount.
+
+When all three tasks are done: update the Batch A rows in docs/TRACEABILITY.md, append the AI log entry, list every file you created or changed, and then STOP. I'll review the batch before we move on.
+</pasted_content id="0dcf">
+````
+
+### 2026-12-05 20:49:28 · SESSION END · session 998ab78c → transcripts/998ab78c-d4a0-4dc0-9c58-0ff782019cf8.jsonl
+
+### 2026-12-05 20:49:32 · REPLY · session b27d52ab
+
+````text
+Batch A is finished (A1, A2, A3), and I've stopped before Batch B as you asked. The full `uv run pytest` passes: **144 passed in 1.31s**. No network and no `claude` calls were made.
+
+| Task | Failing run (before the code) | After |
+|---|---|---|
+| A1 Scaffold | 11 failed, 1 passed (no guards, no live-marker config, no CLI) | 12 passed |
+| A2 Money and dates | stopped at import (`tallyproof.money` / `tallyproof.dates` missing) | 94 passed |
+| A3 Models, parsing, builder | stopped at import (`builders` missing) | 38 passed |
+
+- **Money:** every format you listed is tested. `"RM5.35"`, `"RM 263.02"`, `"1,234.50"`, `"-0.42"`, `"3.00-"`, `"(.00)"` and `".65"` parse and keep their printed decimal places. `"53.50*2"` is rejected.
+- **Builder:** it has the 11 clean layouts from SPEC Â§11. A throwaway script confirmed each one adds up under the Â§6.3 arithmetic rules, so Batch B's "clean layouts have no findings" check starts from correct numbers.
+
+**Decisions to review**
+- **`(.00)` prints as `0.00`, not `-0.00`.** SPEC doesn't say how to print negative zero.
+- **Accepted beyond SPEC's wording:**
+  - a minus sign before or after the currency marker;
+  - a space before a quantity's unit (`0.456 KG`).
+- **Rejected:**
+  - two signs on one amount, e.g. `(-3.00)`;
+  - lower-case currency markers.
+- **Field values:** extra whitespace is collapsed, and an empty value counts as invalid model output.
+- **`Evidence`** holds either the primary extraction or the reason it failed, so Batch B can report extraction failures. `DocumentResult` is left for batch D.
+- **CLI:** `run` and `eval` print "not implemented yet" and exit 1.
+
+**One gap in TASKS:** I haven't added RapidOCR as a dependency, because spike C0 is meant to settle its package name. But C1's file list doesn't include `pyproject.toml` or `uv.lock`, so C1 can't add it. Proposed fix: add `pyproject.toml, uv.lock` to C1's Files in TASKS.
+
+**TRACEABILITY:** Result and Evidence are filled for REQ-10, REQ-50 and REQ-52, and marked "Partial" for REQ-28, REQ-33 and REQ-41, whose other ACs belong to later tasks. Each summary line is pasted from its own test run. I've appended an AI log entry.
+
+**Files created:** `pyproject.toml`, `uv.lock`, `tallyproof/__init__.py`, `tallyproof/config.py`, `tallyproof/cli.py`, `tallyproof/money.py`, `tallyproof/dates.py`, `tallyproof/models.py`, `tallyproof/parsing.py`, `tests/conftest.py`, `tests/builders.py`, `tests/test_scaffold.py`, `tests/test_money.py`, `tests/test_dates.py`, `tests/test_models.py`
+
+**Files changed:** `.gitignore` (adds `spikes/`), `docs/TRACEABILITY.md`, `docs/ai/AI_LOG_RAW.md`
+````
+
+### 2026-12-05 20:49:38 · SESSION END · session 5e61ae5f → transcripts/5e61ae5f-e324-49a6-8032-b7e9fb37d738.jsonl
+
+### 2026-12-05 20:54:15 · PROMPT · session 4a8033d0
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+
+<pasted_content id="a047">
+Review fixes for Batch A, test-first, then STOP (don't commit):
+1. parse_quantity: a trailing unit must come from a closed list QUANTITY_UNITS in config.py (KG, G, L, ML, PC, PCS, EA, UNIT, UNITS; case-insensitive). "1O", "12.5O" and "2Q" must raise ParseError. "0.456kg" and "2 PCS" still parse.
+2. parse_amount: accept currency markers case-insensitively ("rm 3.00" â†’ 3.00), consistent with the Â§5.4 currency rule.
+3. TASKS C1 Files: add pyproject.toml and uv.lock.
+4. SPEC Revisions: one row each for the decisions that go beyond SPEC (zero never signed; sign on either side of the marker; space before unit; QUANTITY_UNITS; case-insensitive markers).
+Show the failing tests before the fix, then the full pytest run. Update TRACEABILITY and the AI log.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 20:57:35 · REPLY · session 4a8033d0
+
+````text
+The Batch A review fixes are in and nothing is committed. The full `uv run pytest` run passes.
+
+**Before the fix** (`tests/test_money.py`): `12 failed, 74 passed in 0.27s`
+- 5 Ã— `test_parse_amount_marker_any_case`: `rm 3.00`, `Rm3.00`, `3.00 rm`, `myr 10.00`, `rM-0.42`
+- 1 Ã— `test_quantity_units_are_the_closed_list`: `QUANTITY_UNITS` didn't exist yet
+- 6 Ã— `test_parse_quantity_rejects_unlisted_unit`: `1O`, `12.5O`, `2Q`, `2 BOX`, `3kgs`, `1 O`
+
+**After the fix**
+```
+collected 171 items
+
+tests\test_dates.py ...................................                  [ 20%]
+tests\test_models.py ......................................              [ 42%]
+tests\test_money.py .................................................... [ 73%]
+..................................                                       [ 92%]
+tests\test_scaffold.py ............                                      [100%]
+
+============================= 171 passed in 1.34s =============================
+```
+
+**Changed files**
+- [config.py](tallyproof/config.py): added `QUANTITY_UNITS`.
+- [money.py](tallyproof/money.py): trailing units must be on that list, and currency markers match in any case.
+- [test_money.py](tests/test_money.py): new tests. The ones for sign placement cover existing behaviour, so they passed before the fix too.
+- [TASKS.md](docs/TASKS.md): added `pyproject.toml` and `uv.lock` to C1's Files.
+- [SPEC.md](docs/SPEC.md): added Â§13 rows Rev-17 to Rev-21 (zero sign, sign placement, space before unit, unit list, marker case).
+- [TRACEABILITY.md](docs/TRACEABILITY.md): updated the header and the REQ-50 result.
+- [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md): appended one entry.
+
+**For you to check**
+- **SPEC body text:** I only added the revision rows. Â§5.4 still says "a trailing unit of letters", and the Â§1.1 table doesn't list `QUANTITY_UNITS`. I can update both if you like.
+- **Other units:** anything off the list, such as `BOX`, `PKT` or `NOS`, now fails to parse. The non-null quantities in your golden files are plain numbers, but I didn't check the units printed on the receipt images.
+- **Lowercase `l`:** `2l` parses as 2 litres, so a `1` misread as `l` after a digit would be dropped as a unit.
+
+One hiccup: my first edit command hung on a stray `cat` I had left in it. I stopped it, confirmed it had changed nothing, and reran the edits.
+````
+
+### 2026-12-05 20:59:34 · PROMPT · session 4a8033d0
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+
+<pasted_content id="a047">
+Small follow-ups, test-first, then STOP:
+1. Update SPEC Â§5.4 wording and the Â§1.1 config table to match Rev-17..21.
+2. Add PKT, NOS, BOX to QUANTITY_UNITS.
+3. Litre units (L, ML) only match uppercase or after a space: "2l" and "1l" must raise ParseError; "2L", "2 l", "500ML" parse.
+Full pytest, TRACEABILITY + AI log, Revisions row for item 3.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 21:00:24 · REPLY · session 4a8033d0
+
+````text
+All three follow-ups are done, the full `uv run pytest` run passes, and nothing is committed.
+
+**Before the fix** (`tests/test_money.py`): `9 failed, 90 passed in 0.27s`
+- `PKT`, `NOS` and `BOX` didn't parse (3 tests).
+- The closed-list check didn't match (1 test).
+- `2l`, `1l`, `500ml`, `500mL` and `500Ml` didn't raise (5 tests).
+
+**After the fix**
+```
+collected 184 items
+
+tests\test_dates.py ...................................                  [ 19%]
+tests\test_models.py ......................................              [ 39%]
+tests\test_money.py .................................................... [ 67%]
+...............................................                          [ 93%]
+tests\test_scaffold.py ............                                      [100%]
+
+============================= 184 passed in 1.30s =============================
+```
+
+**Changed files**
+- [config.py](tallyproof/config.py): three new units and `LITRE_UNITS`.
+- [money.py](tallyproof/money.py): the litre rule.
+- [test_money.py](tests/test_money.py): new and updated tests.
+- [SPEC.md](docs/SPEC.md): Â§1.1 and Â§5.4 now match Rev-17 to Rev-22, and there's a new Rev-22 row.
+- [TRACEABILITY.md](docs/TRACEABILITY.md) and [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md): updated.
+
+**Please check**
+- **Existing tests changed:** your new rules contradicted some of them.
+  - `L` and `ML` moved out of the "any case" test into dedicated litre tests.
+  - `2 BOX` is now valid, so `2 BTL` replaces it as a rejected example.
+  - The closed-list check includes the new units.
+- **Attached millilitres:** I read "uppercase" as the whole unit, so `500ml` and the common `500mL` now fail to parse when there's no space. If `mL` should be accepted, that's a one-line change.
+- **Revision row:** the `PKT`, `NOS` and `BOX` addition is noted inside Rev-22 rather than in its own row.
+````

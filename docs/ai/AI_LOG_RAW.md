@@ -68,3 +68,41 @@
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
 
+
+### 2026-12-05 20:50 — Batch A (A1 scaffold, A2 money and dates, A3 models, parsing, fixture builder)
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), continued session
+- **Prompt excerpt:** "Implement Batch A from docs/TASKS.md (A1, A2, A3), following docs/SPEC.md and the process in CLAUDE.md. Do not start Batch B." / "Include the amount formats that actually appear on our receipts in the money tests: "RM5.35", "RM 263.02", "1,234.50", "-0.42", "3.00-", "(.00)", ".65"; "53.50*2" must not parse as an amount."
+- **What you produced:** A1: `pyproject.toml`, `uv.lock`, `tallyproof/__init__.py`, `tallyproof/config.py`, `tallyproof/cli.py` (parser stub), `tests/conftest.py` (socket/DNS and `claude` guards), `tests/test_scaffold.py`, `.gitignore` (`spikes/`). A2: `tallyproof/money.py`, `tallyproof/dates.py`, `tests/test_money.py`, `tests/test_dates.py`. A3: `tallyproof/models.py`, `tallyproof/parsing.py`, `tests/builders.py` (11 clean layouts, `case()`, `CASES`, `primary_json()`, `second_json()`), `tests/test_models.py`. Also `docs/TRACEABILITY.md` (REQ-10, 28, 33, 41, 50, 52 rows). Tests: 0 before; failing runs shown per task (A1 11 failed/1 passed; A2 and A3 import errors); 144 passed after.
+- **Uncertainties / assumptions you made:**
+  - `format_amount` prints zero without a sign ("(.00)" → "0.00", not "-0.00"); SPEC §5.4/REQ-39 do not say this explicitly.
+  - Accepted forms beyond the SPEC wording: leading-dot amounts (".65", per the request), a sign before or after the currency marker, and a unit after a space ("0.456 KG"). Rejected: more than one sign (e.g. "(-3.00)"), currency markers in lower case.
+  - `Field.text` collapses whitespace and rejects empty text (SPEC §5.1 "whitespace collapsed"; empty text treated as invalid output).
+  - `Evidence` holds `primary` or `primary_error` (exactly one), so B3 can report `EXTRACTION_FAILED` from it; `DocumentResult` (DESIGN §3) not created yet, left for D1/D2.
+  - Dependencies added now: pydantic, pillow, numpy, google-genai (dev: pytest). RapidOCR not added: its package name/install is spike C0's question, and C1's file list does not include `pyproject.toml`/`uv.lock`, so a TASKS revision is needed for C1 (or C0) to add it.
+  - `cli.py` `run`/`eval` print "not implemented yet (task D2/E3)" to stderr and exit 1.
+  - Config paths are absolute from the project root (`PROJECT_ROOT`); `GEMINI_MODEL` and crop constants are `None` until C0/C1.
+  - The live-marker test runs pytest in a subprocess on a temp file with the project's `pyproject.toml`.
+- **Verification:** RAN pytest and verified.
+- **Corrections:** Proposed some changes
+
+### 2026-12-05 20:57 — Batch A review fixes (parse_quantity units, marker case, TASKS C1, SPEC Rev-17–21)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Review fixes for Batch A, test-first, then STOP (don't commit)" / "parse_quantity: a trailing unit must come from a closed list QUANTITY_UNITS in config.py" / "parse_amount: accept currency markers case-insensitively"
+- **What you produced:** `tallyproof/config.py` (`QUANTITY_UNITS`), `tallyproof/money.py` (closed unit list, case-insensitive markers), `tests/test_money.py` (new tests), `docs/TASKS.md` (C1 Files), `docs/SPEC.md` (§13 Rev-17–Rev-21), `docs/TRACEABILITY.md` (header, REQ-50). Tests: 144 before; failing run of `tests/test_money.py` 12 failed / 74 passed; 171 passed after.
+- **Uncertainties / assumptions you made:**
+  - Added §13 rows only; the §1.1 constants table and §5.4 wording were not edited.
+  - The sign-either-side tests (Rev-18) pin existing behaviour and passed before the fix.
+  - A first edit command hung on a stray `cat` and was stopped; it had changed none of the checked files.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:00 — Batch A follow-ups (SPEC §1.1/§5.4 wording, PKT/NOS/BOX, litre units, Rev-22)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add PKT, NOS, BOX to QUANTITY_UNITS." / "Litre units (L, ML) only match uppercase or after a space: "2l" and "1l" must raise ParseError; "2L", "2 l", "500ML" parse."
+- **What you produced:** `tallyproof/config.py` (3 units, `LITRE_UNITS`), `tallyproof/money.py` (litre rule), `tests/test_money.py`, `docs/SPEC.md` (§1.1, §5.4, §13 Rev-22), `docs/TRACEABILITY.md` (header, REQ-50). Tests: 171 before; failing run of `tests/test_money.py` 9 failed / 90 passed; 184 passed after.
+- **Uncertainties / assumptions you made:**
+  - Changed existing test expectations that contradicted the request: `L`/`ML` removed from the any-case unit test (covered by new litre tests), "2 BOX" in the reject list replaced by "2 BTL", closed-list assertion extended.
+  - "Uppercase" read as the whole unit: attached `500ml`, `500mL`, `500Ml` raise.
+  - The PKT/NOS/BOX addition is recorded inside the Rev-22 row, not in a separate row.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

@@ -1,12 +1,12 @@
 # TallyProof: traceability
 
-Updated for SPEC draft v2 (Rev-01–Rev-16; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
+Updated for SPEC draft v2 (Rev-01–Rev-22; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result. Full suite after Batch A follow-ups: `184 passed in 1.30s`.
 
 All fixtures come from `tests/builders.py`. Implementation paths are under `tallyproof/` unless they start with `tests/`, `eval/` or are repo-root files.
 
 ## 1. Requirements
 
-| REQ | Summary | Implementation (planned) | ACs · tests (planned) | Result | Evidence |
+| REQ | Summary | Implementation (planned; "done" when landed) | ACs · tests (planned; "done" when landed) | Result | Evidence |
 |---|---|---|---|---|---|
 | REQ-01 | List input files; pdf → FAILED row; others skipped | `ingest.py`, `pipeline.py` | AC-01 · `tests/test_ingest.py`, `tests/test_pipeline.py` | | |
 | REQ-02 | SHA-256 per document | `ingest.py`, `output.py` | AC-02 · `tests/test_ingest.py` | | |
@@ -17,7 +17,7 @@ All fixtures come from `tests/builders.py`. Implementation paths are under `tall
 | REQ-07 | OCR lines filtered, sorted, numbered | `ocr.py` | AC-06 · `tests/test_ocr.py` | | |
 | REQ-08 | OCR failure → continue, `OCR_UNAVAILABLE` | `ocr.py`, `pipeline.py`, `validate/grounding.py` | AC-07 · `tests/test_ocr.py`, `tests/test_pipeline.py` | | |
 | REQ-09 | Primary request: image + numbered lines + prompt + schema | `pipeline.py`, `prompts/primary_v1.md` | AC-08 · `tests/test_pipeline.py` | | |
-| REQ-10 | Primary response validity (schema, text/reason invariant) | `models.py`, `parsing.py` | AC-09 · `tests/test_models.py` | | |
+| REQ-10 | Primary response validity (schema, text/reason invariant) | `models.py`, `parsing.py` (done, A3) | AC-09 · `tests/test_models.py` (done, A3) | `tests/test_models.py -k "not schemas_have_no_confidence"`: 36 passed, 2 deselected in 0.17s | uv run pytest 2026-12-05 20:48; AI log 2026-12-05 20:50 (Batch A) |
 | REQ-11 | `claude -p` subprocess contract | `extractors/claude_code.py`, `config.py` | AC-10 · `tests/extractors/test_claude_code.py` | | |
 | REQ-12 | Worker pool of `PARALLELISM` workers | `pipeline.py` | AC-11 · `tests/test_pipeline.py` | | |
 | REQ-13 | Primary failure → FAILED row, run continues | `pipeline.py`, `extractors/claude_code.py` | AC-12 · `tests/extractors/test_claude_code.py`, `tests/test_pipeline.py` | | |
@@ -35,12 +35,12 @@ All fixtures come from `tests/builders.py`. Implementation paths are under `tall
 | REQ-25 | Arithmetic rules (incl. tax-inclusive line amounts) | `validate/arithmetic.py` | AC-23, AC-24 · `tests/validate/test_arithmetic.py`, `tests/validate/test_cases.py` | | |
 | REQ-26 | Tax plausibility | `validate/plausibility.py` | AC-25 · `tests/validate/test_plausibility.py` | | |
 | REQ-27 | Currency plausibility; printed evidence only, no default | `validate/plausibility.py`, `output.py` | AC-26 · `tests/validate/test_plausibility.py`, `tests/test_output.py` | | |
-| REQ-28 | Date parse / invalid / ambiguous / future | `dates.py`, `validate/plausibility.py` | AC-27 · `tests/test_dates.py`, `tests/validate/test_plausibility.py` | | |
+| REQ-28 | Date parse / invalid / ambiguous / future | `dates.py` (done, A2), `validate/plausibility.py` | AC-27 · `tests/test_dates.py` (parse table, done, A2), `tests/validate/test_plausibility.py` | Partial (AC-27 parse table only): `tests/test_dates.py`: 35 passed in 0.04s | uv run pytest 2026-12-05 20:48; AI log 2026-12-05 20:50 (Batch A) |
 | REQ-29 | Agreement with second read | `validate/agreement.py` | AC-22, AC-28 · `tests/validate/test_agreement.py` | | |
 | REQ-30 | Missing / illegible / unparseable findings | `validate/completeness.py` | AC-29 · `tests/validate/test_completeness.py` | | |
 | REQ-31 | Never invent: cells only from parsed printed text | `output.py`, `validate/completeness.py` | AC-30 · `tests/validate/test_cases.py`, `tests/test_output.py` | | |
 | REQ-32 | FAILED: extraction failed, unreadable, no evidence | `validate/completeness.py`, `pipeline.py`, `output.py` | AC-31, AC-05, AC-12 · `tests/validate/test_completeness.py`, `tests/test_pipeline.py` | | |
-| REQ-33 | No model self-confidence | `models.py`, `confidence.py` | AC-32 · `tests/test_models.py`, `tests/test_confidence.py` | | |
+| REQ-33 | No model self-confidence | `models.py` (done, A3), `confidence.py` | AC-32 · `tests/test_models.py` (schema part, done, A3), `tests/test_confidence.py` | Partial (AC-32 schema part): `tests/test_models.py -k schemas_have_no_confidence`: 2 passed, 36 deselected in 0.12s | uv run pytest 2026-12-05 20:48; AI log 2026-12-05 20:50 (Batch A) |
 | REQ-34 | Band rules (§7) | `confidence.py` | AC-33, AC-35 · `tests/test_confidence.py`, `tests/validate/test_cases.py` | | |
 | REQ-35 | Every non-HIGH band explained by a finding | `confidence.py`, `validate/` | AC-34 · `tests/test_confidence.py` | | |
 | REQ-36 | `receipts.csv`: one row per document, §8.1 columns | `output.py` | AC-01, AC-36 · `tests/test_output.py`, `tests/test_pipeline.py` | | |
@@ -48,7 +48,7 @@ All fixtures come from `tests/builders.py`. Implementation paths are under `tall
 | REQ-38 | Sort FAILED → LOW → MEDIUM → HIGH, findings, file | `output.py` | AC-38 · `tests/test_output.py` | | |
 | REQ-39 | UTF-8 BOM, CRLF, ISO dates, empty never 0 | `output.py`, `money.py` | AC-37 · `tests/test_output.py` | | |
 | REQ-40 | Plain-English `review_reasons`, `missing_values` | `output.py`, `validate/findings.py` | AC-39, AC-26, AC-29 · `tests/test_output.py` | | |
-| REQ-41 | `run` CLI, stdout/stderr, exit codes | `cli.py` | AC-40 · `tests/test_cli.py` | | |
+| REQ-41 | `run` CLI, stdout/stderr, exit codes | `cli.py` (parser stub, A1), `pyproject.toml` (console script) | AC-40 · `tests/test_scaffold.py` (help part, done, A1), `tests/test_cli.py` | Partial (AC-40 help part): `tests/test_scaffold.py -k help`: 4 passed, 8 deselected in 0.34s | uv run pytest 2026-12-05 20:48; AI log 2026-12-05 20:50 (Batch A) |
 | REQ-42 | `eval` CLI | `cli.py`, `evaluation/report.py` | AC-41 · `tests/evaluation/test_eval_cli.py` | | |
 | REQ-43 | Golden file format and validation (incl. `verified_by`, closed key set) | `evaluation/golden.py` | AC-42 · `tests/evaluation/test_golden.py` | | |
 | REQ-44 | Golden regression: HIGH precision 100 %, ≤ 1 clean false flag | `tests/test_golden_regression.py`, `config.py` | AC-43 · `tests/test_golden_regression.py` | | |
@@ -57,9 +57,9 @@ All fixtures come from `tests/builders.py`. Implementation paths are under `tall
 | REQ-47 | Planted mutations P1–P5 and detection rates | `evaluation/planted.py` | AC-46 · `tests/evaluation/test_planted.py`, `tests/test_golden_regression.py` | | |
 | REQ-48 | Blank / noise → FAILED or LOW, no values | `evaluation/synthetic.py`, `validate/completeness.py` | AC-31, AC-47 · `tests/validate/test_completeness.py`, `tests/test_golden_regression.py` | | |
 | REQ-49 | Naive "lines = subtotal" baseline vs false flags | `evaluation/baseline.py` | AC-48 · `tests/evaluation/test_baseline.py` | | |
-| REQ-50 | Money is `Decimal` via `money.py` | `money.py` | AC-49 · `tests/test_money.py` | | |
+| REQ-50 | Money is `Decimal` via `money.py` | `money.py` (done, A2) | AC-49 · `tests/test_money.py` (done, A2) | `tests/test_money.py`: 99 passed in 0.17s | uv run pytest 2026-12-05 21:00; AI log 2026-12-05 21:00 (Batch A follow-ups) |
 | REQ-51 | (review) Constants only in `config.py` | `config.py` | AC-50 · code review | | |
-| REQ-52 | Tests offline; `live` marker deselected | `tests/conftest.py`, `pyproject.toml` | AC-51 · `tests/test_scaffold.py` | | |
+| REQ-52 | Tests offline; `live` marker deselected | `tests/conftest.py`, `pyproject.toml` (done, A1) | AC-51 · `tests/test_scaffold.py` (done, A1) | `tests/test_scaffold.py -k "not help"`: 8 passed, 4 deselected in 0.82s | uv run pytest 2026-12-05 20:48; AI log 2026-12-05 20:50 (Batch A) |
 | REQ-53 | (review) README incl. reviewer guide and privacy | `README.md` | AC-52 · human check | | |
 | REQ-54 | [CUT-1] `CHANGE_MISMATCH` | `validate/arithmetic.py` | AC-54 · `tests/validate/test_arithmetic.py` | | |
 
