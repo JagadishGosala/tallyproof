@@ -1,0 +1,142 @@
+"""Grounding findings (REQ-24; SPEC §6.2). Gate: AC-21, AC-22."""
+
+import pytest
+
+from builders import case, cited, evidence_with, primary_with, second_with
+from tallyproof.models import Severity
+from tallyproof.validate import grounding
+
+
+def codes(evidence):
+    return sorted(f.code for f in grounding.check(evidence))
+
+
+def only(evidence):
+    findings = grounding.check(evidence)
+    assert len(findings) == 1, findings
+    return findings[0]
+
+
+def test_confusables_are_grounded():
+    """AC-21: OCR 'TOTAL RM 1O.5O' grounds 10.50; 'STAT1ONERY' grounds the vendor."""
+    assert codes(case("grounding_confusables")) == []
+
+
+def test_digit_boundary():
+    """AC-21: 12.50 is not grounded by a line that says 112.50."""
+    finding = only(case("grounding_boundary"))
+    assert (finding.code, finding.field, finding.severity) == ("NOT_GROUNDED", "total", Severity.SOFT)
+    assert finding.message == "Total '12.50' was not found on the cited OCR line(s) L07."
+
+
+def test_bad_citation_names_the_line():
+    """AC-21: a cited line id that does not exist is named in the message."""
+    finding = only(case("bad_citation"))
+    assert (finding.code, finding.field) == ("NOT_GROUNDED", "vendor")
+    assert finding.message == (
+        "Vendor 'SANYU STATIONERY SHOP' was not found on the cited OCR line(s) L99 (no such line)."
+    )
+
+
+def test_no_citation():
+    """SPEC §6.2: a value with no valid cited line is not grounded."""
+    evidence = primary_with(date=cited("05/03/2018"))(case("clean_exclusive"))
+    assert only(evidence).message == "Date '05/03/2018' was not found: no OCR line was cited."
+
+
+def test_one_valid_cited_line_is_enough():
+    """SPEC §6.2: the value only has to match one valid cited line; missing ids are ignored."""
+    evidence = primary_with(total=cited("12.50", "L99", "L02", "L07"))(case("clean_exclusive"))
+    assert codes(evidence) == []
+
+
+def test_total_unsupported_when_unconfirmed():
+    """AC-22: ungrounded total and null second total."""
+    finding = only(case("ungrounded_total_unconfirmed"))
+    assert (finding.code, finding.severity) == ("TOTAL_UNSUPPORTED", Severity.HARD)
+    assert finding.message == "Total '12.50' was not found in the OCR text and the second read did not confirm it."
+
+
+def test_total_unsupported_without_second_read():
+    """SPEC §6.2: an unavailable second read does not confirm the total."""
+    evidence = evidence_with(second=None)(case("ungrounded_total_unconfirmed"))
+    assert codes(evidence) == ["TOTAL_UNSUPPORTED"]
+
+
+def test_total_that_differs_from_second_read_is_not_unsupported():
+    """SPEC §6.2: TOTAL_UNSUPPORTED and NOT_GROUNDED (total) are N/A when the totals differ."""
+    evidence = second_with(total="99.00")(case("ungrounded_total_unconfirmed"))
+    assert codes(evidence) == []
+
+
+def test_ocr_unavailable():
+    """SPEC §6.2: without OCR no field is checked; a confirmed total is not unsupported."""
+    finding = only(case("ocr_unavailable_second_agrees"))
+    assert (finding.code, finding.severity) == ("OCR_UNAVAILABLE", Severity.SOFT)
+    assert finding.message == "OCR found no text, so no value could be checked against the printed text."
+
+
+def test_ocr_unavailable_and_total_unconfirmed():
+    findings = grounding.check(case("ocr_unavailable_total_unconfirmed"))
+    assert [f.code for f in findings] == ["OCR_UNAVAILABLE", "TOTAL_UNSUPPORTED"]
+    assert findings[1].message == (
+        "Total '12.50' could not be checked (no OCR text) and the second read did not confirm it."
+    )
+
+
+def test_line_item_message():
+    """SPEC §6.2: one finding naming the line and the ungrounded value."""
+    finding = only(case("line_item_not_grounded"))
+    assert finding.message == (
+        "Line item values were not found on their cited OCR lines: line 1 (PEN BLUE: amount '3.00')."
+    )
+
+
+def test_line_items_message_names_three():
+    """SPEC §6.2: first 3 named, then 'and N more'."""
+    message = only(case("many_items_not_grounded")).message
+    assert "line 1 (ITEM A" in message and "line 3 (ITEM C" in message
+    assert "line 4" not in message
+    assert message.endswith("and 2 more.")
+
+
+def test_tax_summary_is_one_finding():
+    finding = only(case("tax_summary_not_grounded"))
+    assert (finding.code, finding.field) == ("NOT_GROUNDED", "tax_summary")
+    assert finding.message == (
+        "Tax summary value(s) '6%', '10.00', '0.60' were not found on their cited OCR lines."
+    )
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "line_id"),
+    [
+        ("total", "RM 12.50", "L07"),  # marker not part of the digits form
+        ("currency", "rm", "L07"),  # marker, any case
+        ("tax_rate", "6 %", "L06"),
+        ("date", "05-03-2018", "L02"),  # separators ignored
+        ("vendor", "sanyu  stationery", "L01"),  # substring after normalisation
+        ("vendor", "SANYU STATIONARY SHOP", "L01"),  # one letter off: ratio match
+    ],
+)
+def test_grounded_forms(field, value, line_id):
+    """SPEC §6.2 matching rules."""
+    evidence = primary_with(**{field: cited(value, line_id)})(case("clean_exclusive"))
+    assert [f for f in grounding.check(evidence) if f.field == field] == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "line_id"),
+    [
+        ("total", "2.50", "L07"),  # digit immediately before
+        ("total", "12.5", "L07"),  # digit immediately after
+        ("currency", "M", "L07"),  # preceded by a letter
+        ("date", "5/03/2018", "L02"),  # digit immediately before
+        ("vendor", "KEDAI RUNCIT", "L01"),
+    ],
+)
+def test_not_grounded_forms(field, value, line_id):
+    evidence = primary_with(**{field: cited(value, line_id)})(case("clean_exclusive"))
+    if field == "total":  # an ungrounded total is only NOT_GROUNDED when the second read confirms it
+        evidence = second_with(total=value)(evidence)
+    assert [f.field for f in grounding.check(evidence) if f.code == "NOT_GROUNDED"] == [field]

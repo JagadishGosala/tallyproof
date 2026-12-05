@@ -191,11 +191,11 @@ Keys `vendor`, `date`, `subtotal`, `tax`, `total`, `currency`, each `{ "text": s
 ## 6. Findings
 
 ### 6.1 General
-- Severity: `fail` → FAILED; `hard` → LOW; `soft` → MEDIUM at best; `info` → no effect on band (no v1 code uses `info`; kept for future notes).
+- Severity: `fail` → FAILED; `hard` → LOW; `soft` → MEDIUM at best; `info` → no effect on band (v1: `CURRENCY_NOT_PRINTED` only).
 - Key fields: vendor, date, total.
 - If any `fail` finding exists, the document's finding list is that finding (plus `DUPLICATE` if applicable); no other checks are reported.
 - A check is **N/A** (no finding) when its inputs are missing; missing inputs are reported only by §6.6.
-- Amounts below: L = Σ line amounts; D = |discount|; SC = service_charge; T = tax; R = rounding; each 0 when null. "≈" means absolute difference ≤ the stated tolerance.
+- Amounts below: L = Σ line amounts, where a line amount that is `not_printed` counts as 0; D = |discount|; SC = service_charge; T = tax; R = rounding; each 0 when null. "≈" means absolute difference ≤ the stated tolerance.
 - Messages state the numbers, e.g. "Line items add up to 45.00 but the subtotal says 46.00 and the total says 47.70."
 
 ### 6.2 Grounding (N/A for every field when OCR is unavailable)
@@ -216,8 +216,8 @@ A value is **grounded** when it matches at least one valid cited line (cited ids
 | Code | Rule | Tolerance | Severity | N/A when |
 |---|---|---|---|---|
 | `LINE_AMOUNT_MISMATCH` | for some line, amount ≉ quantity × unit_price × (100 + r)/100 for every r ∈ `ALLOWED_TAX_RATES` (r = 0: plain; r = 6: unit price excludes tax, amount includes it); one finding listing the lines | `LINE_TOLERANCE` | soft | quantity, unit_price or amount null/unparseable on every line |
-| `LINE_AMOUNT_MISSING` | ≥ 1 line item has amount null or unparseable, so line totals can't be checked | — | soft | no line items |
-| `LINES_MISMATCH` | L ≉ subtotal **and** for every d ∈ {D, 0}, t ∈ {T, 0}: L − d + SC + t + R ≉ total | `AMOUNT_TOLERANCE` | hard | no line items; any line amount null/unparseable; subtotal and total both null |
+| `LINE_AMOUNT_MISSING` | ≥ 1 line item has amount `illegible`, `partly_legible` or unparseable, so line totals can't be checked (`not_printed` is not missing) | — | soft | no line items |
+| `LINES_MISMATCH` | L ≉ subtotal **and** for every d ∈ {D, 0}, t ∈ {T, 0}: L − d + SC + t + R ≉ total | `AMOUNT_TOLERANCE` | hard | no line items; every line amount `not_printed`; any line amount `illegible`, `partly_legible` or unparseable; subtotal and total both null |
 | `TOTAL_MISMATCH` | for every d ∈ {D, 0}, t ∈ {T, 0}: subtotal − d + SC + t + R ≉ total | `AMOUNT_TOLERANCE` | hard | subtotal or total null/unparseable |
 | `ROUNDING_TOO_LARGE` | \|R\| > `ROUNDING_MAX` | — | hard | rounding null |
 | `CHANGE_MISMATCH` [CUT-1] | paid − total ≉ change | `AMOUNT_TOLERANCE` | soft | paid, change or total null |
@@ -229,7 +229,7 @@ A value is **grounded** when it matches at least one valid cited line (cited ids
 |---|---|---|---|---|
 | `TAX_SUMMARY_MISMATCH` | a tax-summary row's tax ≉ base × r/100 and ≉ base × r/(100+r); or Σ row tax ≉ T | `TAX_TOLERANCE` | hard | no tax-summary rows (row parts null → that row N/A) |
 | `TAX_RATE_IMPLAUSIBLE` | a printed rate ∉ `ALLOWED_TAX_RATES`; or (no summary, rate r printed, T ≠ 0) T ≉ (subtotal − D + SC) × r/100 and T ≉ (total − R) × r/(100+r); or (no summary, no rate) \|T\| > \|total − T − R\| × max(`ALLOWED_TAX_RATES`)/100 + tolerance | `TAX_TOLERANCE` | soft | tax null and no rate printed |
-| `CURRENCY_NOT_PRINTED` | currency null with `not_printed` | — | soft | — |
+| `CURRENCY_NOT_PRINTED` | currency null with `not_printed` | — | info | — |
 | `CURRENCY_UNRECOGNISED` | printed marker not in `CURRENCY_MARKERS`; currency cell empty | — | soft | currency null |
 | `DATE_INVALID` | printed date matches no accepted form, or is not a calendar date in DMY or MDY | — | hard | date null |
 | `DATE_AMBIGUOUS` | DMY reading invalid but MDY reading valid (e.g. `05/25/2018`); date cell empty | — | soft | date null |
@@ -509,3 +509,13 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-20 | 2026-12-05 | §1.1, §5.4 | `parse_quantity` accepts a trailing unit only from the closed list `QUANTITY_UNITS` in `config.py` (`KG G L ML PC PCS EA UNIT UNITS`, case-insensitive), replacing "a trailing unit of letters". Any other letters → ParseError. | A misread `O` or `Q` must not be dropped as a unit | project owner 2026-12-05 |
 | Rev-21 | 2026-12-05 | §5.4 | Currency markers in `parse_amount` are case-insensitive (`rm 3.00` → `3.00`). | Consistent with the §5.4 currency rule | project owner 2026-12-05 |
 | Rev-22 | 2026-12-05 | §1.1, §5.4 | `LITRE_UNITS` (`L`, `ML`) are accepted only when all uppercase or after a space: `2l`, `1l`, `500ml` → ParseError; `2L`, `2 l`, `500ML` parse. In the same change `PKT`, `NOS`, `BOX` were added to `QUANTITY_UNITS` (extends Rev-20). §1.1 and §5.4 wording brought in line with Rev-17–Rev-22. | A lowercase `l` attached to a number may be a misread digit `1` | project owner 2026-12-05 |
+| Rev-23 | 2026-12-05 | §6.3, §6.4 | A discount, service charge, tax or rounding that is printed but cannot be parsed is not treated as 0: `LINES_MISMATCH`, `TOTAL_MISMATCH` and the amount formulas of `TAX_RATE_IMPLAUSIBLE` are N/A. A null one (any reason) is 0. In `LINES_MISMATCH` an unparseable subtotal or total counts as missing. | Avoid a hard mismatch built on an unknown term | Claude, Batch B; to be reviewed by project owner |
+| Rev-24 | 2026-12-05 | §6.4 | `TAX_SUMMARY_MISMATCH` compares the row sum with T only when the printed tax and every row tax parse. | A missing value is not 0 here | Claude, Batch B; to be reviewed by project owner |
+| Rev-25 | 2026-12-05 | §6.4 | `TAX_RATE_IMPLAUSIBLE`: tax-summary row rates are printed rates too; with a printed rate, a formula whose input is missing is left out and the finding needs every computable formula to fail; an unparseable rate counts as no rate. One finding per document. | §6.4 did not say | Claude, Batch B; to be reviewed by project owner |
+| Rev-26 | 2026-12-05 | §6.6 | The 'other fields' of `FIELD_ILLEGIBLE` and `AMOUNT_UNPARSEABLE` include line-item and tax-summary values (descriptions for `FIELD_ILLEGIBLE` only). | §6.6 did not say | Claude, Batch B; to be reviewed by project owner |
+| Rev-27 | 2026-12-05 | §5.4 | `vendor_match` is false when either vendor normalises to an empty string. | An empty string is contained in every string | Claude, Batch B; to be reviewed by project owner |
+| Rev-28 | 2026-12-05 | §6.5, AC-28 | With the v1 `CURRENCY_MARKERS` (MYR only) `CURRENCY_DISAGREES` cannot occur on real input; the check is built and its test case adds a second marker for the duration of the test. | AC-28 needs two recognised codes | Claude, Batch B; to be reviewed by project owner |
+| Rev-29 | 2026-12-05 | §6.2 | The value is normalised like the line for text, date and currency matching; for amounts, quantities and rates the digits-and-point form is taken from the value as given (NFKC), without confusable replacement. | §6.2 only described line normalisation; `S$12.50` must not become `512.50` | Claude, Batch B; to be reviewed by project owner |
+| Rev-30 | 2026-12-05 | §6.3, AC-24 | A line item whose amount is null with `not_printed` is a row printed without an amount: it counts as 0 in L and is not listed by `LINE_AMOUNT_MISSING`. Only `illegible`, `partly_legible` or unparseable amounts are missing (they raise `LINE_AMOUNT_MISSING` and make `LINES_MISMATCH` N/A). The 0 is used in the sum only; the amount stays empty (REQ-31). | Receipts print rows with no amount; they are not doubtful reads | project owner 2026-12-05 |
+| Rev-31 | 2026-12-05 | §6.1, §6.4, AC-26 | `CURRENCY_NOT_PRINTED` severity is `info` (was `soft`), so on its own it does not prevent HIGH. Replaces the §6.1 note that no v1 code uses `info`. | A missing marker is a fact about the document, not a doubtful read | project owner 2026-12-05 |
+| Rev-32 | 2026-12-05 | §6.3 | If every line amount is null with `not_printed`, the lines-vs-subtotal check is N/A (no `LINES_MISMATCH`); `TOTAL_MISMATCH` is unaffected. §6.1 and the §6.3–§6.4 tables updated to match Rev-30–Rev-32. | With no printed amounts there is nothing to add up | project owner 2026-12-05 |

@@ -106,3 +106,61 @@
   - The PKT/NOS/BOX addition is recorded inside the Rev-22 row, not in a separate row.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-05 21:05 — B1 Findings catalogue and grounding
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Do Batch B tasks B1, B2 and B3 from docs/TASKS.md in order. Skip B4 (CUT-1) for now." / "The test asserts the exact code set, not "contains"."
+- **What you produced:** `tallyproof/validate/__init__.py`, `findings.py`, `grounding.py`; `tests/validate/test_cases.py`, `test_grounding.py`; `tests/builders.py` (change helpers, 9 grounding variants); `docs/TRACEABILITY.md`. Tests: 184 before; failing run: 2 collection errors (no `tallyproof.validate`); 230 passed after.
+- **Uncertainties / assumptions you made:**
+  - `CHANGE_MISMATCH` is in the catalogue (B1 lists every §6 code) but nothing emits it (B4 skipped).
+  - Number forms are the value's digits and points, without confusable replacement; the line is normalised.
+  - The 'first 3 named' limit is a named constant in `grounding.py`, not `config.py`.
+  - One new test (`total` `2.50` in `test_not_grounded_forms`) was wrong against §6.2 and was corrected after the first run by making the second read agree.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:07 — B2 Arithmetic and plausibility
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Do Batch B tasks B1, B2 and B3 from docs/TASKS.md in order." / "Hand-check each variant's numbers in the builders.py docstring" / "Messages state the actual numbers (§6.1 example). Test at least one message per check."
+- **What you produced:** `tallyproof/validate/arithmetic.py`, `plausibility.py`; `validate/__init__.py` (wired both; this file is not in B2's TASKS list); `tests/validate/test_arithmetic.py`, `test_plausibility.py`; `tests/builders.py` (13 variants); `docs/TRACEABILITY.md`. Tests: 230 before; failing runs: 2 collection errors, and `test_cases.py` 13 failed / 23 passed; 309 passed after.
+- **Uncertainties / assumptions you made:**
+  - Printed but unparseable discount/SC/tax/rounding makes the sums not applicable; null stays 0 (Rev-23, added with B3).
+  - Tax-summary row sum compared only when tax and every row tax parse (Rev-24).
+  - Printed rates include tax-summary rates; a tax formula with a missing input is left out (Rev-25).
+  - A cent quantum used to format expected values in messages is in `plausibility.py`.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:09 — B3 Agreement, completeness, FAILED rules, purity
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "validate(evidence) is pure: it uses evidence.reference_date, never the clock, never I/O." / "Fail-only rule (§6.1): with a fail finding, the list is only that finding, plus DUPLICATE if applicable." / "If a rule in SPEC is ambiguous, pick one, add a Revisions row, and list it in your report."
+- **What you produced:** `tallyproof/validate/agreement.py`, `completeness.py`, `__init__.py` (fail-only rule); `tests/validate/test_agreement.py`, `test_completeness.py`, `test_purity.py`; `tests/builders.py` (23 variants, `COVERAGE`); `docs/SPEC.md` §13 Rev-23–Rev-29; `docs/TRACEABILITY.md`. Tests: 309 before; failing runs: 2 collection errors, and `test_cases.py` + `test_purity.py` 42 failed / 76 passed; 435 passed after.
+- **Uncertainties / assumptions you made:**
+  - Rev-23–Rev-29 are choices made in B2/B3 and need owner review.
+  - Followed SPEC literally: an illegible tax or service charge counts as 0 in sums; an unparseable but grounded total also gets `TOTAL_UNCONFIRMED`.
+  - Codes with no N/A condition in SPEC use a case where the condition does not hold in `COVERAGE`.
+  - `CHANGE_MISMATCH` is excluded from `COVERAGE` (B4 skipped).
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:19 — Batch B review changes (rows without amount; CURRENCY_NOT_PRINTED info)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "A line item whose amount is null with null_reason "not_printed" is a row printed without an amount: count it as 0 in L and leave it out of LINE_AMOUNT_MISSING." / "CURRENCY_NOT_PRINTED severity becomes info"
+- **What you produced:** `tallyproof/validate/arithmetic.py`, `findings.py`; `tests/builders.py` (new `rows_without_amount`); `tests/validate/test_arithmetic.py`, `test_cases.py`, `test_plausibility.py`; `docs/SPEC.md` §13 Rev-30, Rev-31; `docs/TRACEABILITY.md`. Tests: 435 before; failing run 6 failed / 436 passed; 442 passed after.
+- **Uncertainties / assumptions you made:**
+  - Changed existing expectations that contradicted the request: `line_amount_missing` now uses an illegible amount (codes `LINE_AMOUNT_MISSING`, `FIELD_ILLEGIBLE`); `currency_not_printed` band MEDIUM → HIGH; severity assertion in `test_plausibility.py` soft → info.
+  - `CASES` bands are not asserted by any test until D1.
+  - If no line has a printed amount, L is 0 and `LINES_MISMATCH` can fire against the subtotal or total.
+  - Added Revisions rows only; the §6 table wording was not edited.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:21 — Batch B follow-ups (no printed line amounts; SPEC §6 tables)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "If every line amount is null with not_printed (no printed amounts at all), the lines-vs-subtotal check is N/A: no LINES_MISMATCH. Add that variant." / "Update the SPEC §6 tables to match Rev-30 and Rev-31."
+- **What you produced:** `tallyproof/validate/arithmetic.py`; `tests/builders.py` (`no_printed_amounts`), `tests/validate/test_arithmetic.py`; `docs/SPEC.md` (§6.1, §6.3, §6.4 wording; §13 Rev-32); `docs/TRACEABILITY.md`. Tests: 442 before; failing run 4 failed / 442 passed; 446 passed after.
+- **Uncertainties / assumptions you made:**
+  - Also edited the two §6.1 sentences (L definition; use of `info`), which are outside the tables.
+  - AC-24 and AC-26 wording not edited.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

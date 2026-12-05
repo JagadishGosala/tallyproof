@@ -389,3 +389,170 @@ tests\test_scaffold.py ............                                      [100%]
 - **Attached millilitres:** I read "uppercase" as the whole unit, so `500ml` and the common `500mL` now fail to parse when there's no space. If `mL` should be accepted, that's a one-line change.
 - **Revision row:** the `PKT`, `NOS` and `BOX` addition is noted inside Rev-22 rather than in its own row.
 ````
+
+### 2026-12-05 21:01:15 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Do Batch B tasks B1, B2 and B3 from docs/TASKS.md in order. Skip B4 (CUT-1) for now.
+For each task: write the tests first, run them and show they fail, implement, then run the full suite.
+- Every SPEC Â§6 code gets at least one VARIANTS/CASES entry that triggers it and one that shows it N/A (inputs missing â†’ no finding). The test asserts the exact code set, not "contains".
+- Hand-check each variant's numbers in the builders.py docstring, as you did for the clean layouts.
+- Messages state the actual numbers (Â§6.1 example). Test at least one message per check.
+- validate(evidence) is pure: it uses evidence.reference_date, never the clock, never I/O. B3's purity test should prove it (same input twice gives an equal result; no clock or file access).
+- Fail-only rule (Â§6.1): with a fail finding, the list is only that finding, plus DUPLICATE if applicable.
+- Constants only from config.py. If a rule in SPEC is ambiguous, pick one, add a Revisions row, and list it in your report.
+Update TRACEABILITY with real pytest results and append one AI log entry per task. Don't commit. STOP after B3 and report: files, decisions, pytest summary.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 21:09:54 · REPLY · session 4a8033d0
+
+````text
+B1, B2 and B3 are done, B4 is skipped, and nothing is committed.
+
+**Pytest**
+
+| Task | Failing run before the code | Full suite after |
+|---|---|---|
+| B1 | 2 collection errors (no `tallyproof.validate`) | 230 passed |
+| B2 | 2 collection errors; case harness 13 failed, 23 passed | 309 passed |
+| B3 | 2 collection errors; harness and purity 42 failed, 76 passed | **435 passed in 2.00s** (184 before Batch B) |
+
+**Files**
+- **Code, in [tallyproof/validate/](tallyproof/validate/):** `__init__.py`, `findings.py`, `grounding.py`, `arithmetic.py`, `plausibility.py`, `agreement.py`, `completeness.py`.
+- **Tests, in [tests/validate/](tests/validate/):** `test_cases.py`, `test_grounding.py`, `test_arithmetic.py`, `test_plausibility.py`, `test_agreement.py`, `test_completeness.py`, `test_purity.py`.
+- **Fixtures:** [builders.py](tests/builders.py) has 46 new variants with hand-checked numbers, plus a `COVERAGE` table giving each built code a triggering case and a not-applicable case.
+- **Docs:** [SPEC.md](docs/SPEC.md) Â§13, [TRACEABILITY.md](docs/TRACEABILITY.md), and three entries in [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md).
+
+**Decisions for you to review (new Revisions rows; SPEC body unchanged)**
+- **Rev-23:** if a discount, service charge, tax or rounding is printed but can't be parsed, the sums that need it are skipped rather than treating it as 0.
+- **Rev-24:** tax-summary rows are only summed against the tax when every value parses.
+- **Rev-25:** tax-summary rates count as printed rates. A tax formula with a missing input is left out.
+- **Rev-26:** line-item and tax-summary values are included in the combined illegible and unparseable findings.
+- **Rev-27:** a vendor name that normalises to nothing matches nothing.
+- **Rev-28:** only MYR markers exist, so `CURRENCY_DISAGREES` can't happen on real input. Its test adds an `SGD` marker temporarily.
+- **Rev-29:** for numbers, the grounding check doesn't apply OCR character swaps to the model's value, so `S$12.50` doesn't become `512.50`.
+
+**Where following SPEC literally may be wrong**
+- **Weak grounding:** a decimal point counts as a boundary, so a total of `50` or `12` is "grounded" by a line reading `12.50`. This could let a wrong value through to HIGH, so I'd tighten it.
+- **Illegible tax or service charge:** it counts as 0, which can mark a correct receipt LOW with a false mismatch.
+- **Unparseable total:** `12,50` gets `TOTAL_UNCONFIRMED` as well as `AMOUNT_UNPARSEABLE`.
+
+**Process notes**
+- **File outside B2's list:** I edited `validate/__init__.py` during B2 to connect the new checks.
+- **Test I corrected:** one B1 test I had just written (total `2.50`) contradicted Â§6.2. I made the second read agree so it still tests the digit boundary.
+- **Constants not in `config.py`:** the "first 3 named" limit, the rounding step for amounts in messages and the OCR character-swap table are in their modules. I can move them if you count them as constants.
+- **`CHANGE_MISMATCH`:** it's listed in the catalogue, but nothing emits it.
+- **Log error:** the B2 log entry says 13 variants, but there are 14. I didn't edit the entry.
+- **Still for D1:** band assertions and CSV cell checks, so several TRACEABILITY rows are marked Partial.
+````
+
+### 2026-12-05 21:18:38 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Two review changes to the validator, test-first, then STOP (don't commit):
+1. A line item whose amount is null with null_reason "not_printed" is a row printed without an amount: count it as 0 in L and leave it out of LINE_AMOUNT_MISSING. Only illegible, partly_legible or unparseable amounts are missing. Add a variant with two such rows that still reconciles (no findings), and one with an illegible amount (LINE_AMOUNT_MISSING).
+2. CURRENCY_NOT_PRINTED severity becomes info: a missing marker is a fact about the document, not a doubtful read. Update the catalogue test.
+Add a SPEC Revisions row for each, update TRACEABILITY, add an AI log entry, and show the full pytest run.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 21:19:46 · REPLY · session 4a8033d0
+
+````text
+Both review changes are in and nothing is committed.
+
+**Before the fix:** `6 failed, 436 passed`
+- The two `rows_without_amount` arithmetic tests, plus its case and purity runs.
+- The catalogue severity test and `test_currency_not_printed`.
+
+**After the fix**
+```
+collected 442 items
+
+tests\test_dates.py ...................................                  [  7%]
+tests\test_models.py ......................................              [ 16%]
+tests\test_money.py .................................................... [ 28%]
+...............................................                          [ 38%]
+tests\test_scaffold.py ............                                      [ 41%]
+tests\validate\test_agreement.py ...................                     [ 45%]
+tests\validate\test_arithmetic.py ....................................   [ 54%]
+tests\validate\test_cases.py ........................................... [ 63%]
+.................                                                        [ 67%]
+tests\validate\test_completeness.py .........................            [ 73%]
+tests\validate\test_grounding.py ........................                [ 78%]
+tests\validate\test_plausibility.py ..................................   [ 86%]
+tests\validate\test_purity.py .......................................... [ 95%]
+..................                                                       [100%]
+
+============================= 442 passed in 1.91s =============================
+```
+
+**Changes**
+- [arithmetic.py](tallyproof/validate/arithmetic.py): a `not_printed` line amount counts as 0 and isn't reported as missing.
+- [findings.py](tallyproof/validate/findings.py): `CURRENCY_NOT_PRINTED` is now `info`.
+- [builders.py](tests/builders.py): the new `rows_without_amount` variant (two rows with no amount, no findings).
+- [SPEC.md](docs/SPEC.md): Rev-30 and Rev-31, with [TRACEABILITY.md](docs/TRACEABILITY.md) and [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md) updated.
+
+**Existing expectations I changed**
+- **Illegible variant:** `line_amount_missing` used a `not_printed` amount, so it now uses an illegible one. Its codes are `LINE_AMOUNT_MISSING` and `FIELD_ILLEGIBLE`, since an illegible value also triggers the latter.
+- **Currency band:** the `currency_not_printed` case goes from `MEDIUM` to `HIGH`. No test checks bands until D1.
+- **Severity assertion:** `test_plausibility.py` now expects `info`, in addition to the catalogue test you mentioned.
+
+**Please check**
+- **No amounts at all:** if no line has a printed amount, the lines add up to 0 and the receipt can be marked LOW with `LINES_MISMATCH`. If that case should be skipped instead, it's a small change.
+- **HIGH without currency:** a receipt can now be HIGH with an empty currency cell.
+- **SPEC body:** I added only the revision rows, so the Â§6 tables still show the old wording.
+````
+
+### 2026-12-05 21:20:40 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Two small follow-ups, test-first, then STOP:
+1. If every line amount is null with not_printed (no printed amounts at all), the lines-vs-subtotal check is N/A: no LINES_MISMATCH. Add that variant.
+2. Update the SPEC Â§6 tables to match Rev-30 and Rev-31.
+Revisions row for item 1, TRACEABILITY, AI log, full pytest.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 21:21:20 · REPLY · session 4a8033d0
+
+````text
+Both follow-ups are done and nothing is committed.
+
+**Before the fix:** `4 failed, 442 passed`. These were the two new arithmetic tests, plus the `no_printed_amounts` case and purity runs.
+
+**After the fix**
+```
+collected 446 items
+
+tests\test_dates.py ...................................                  [  7%]
+tests\test_models.py ......................................              [ 16%]
+tests\test_money.py .................................................... [ 28%]
+...............................................                          [ 38%]
+tests\test_scaffold.py ............                                      [ 41%]
+tests\validate\test_agreement.py ...................                     [ 45%]
+tests\validate\test_arithmetic.py ...................................... [ 54%]
+                                                                         [ 54%]
+tests\validate\test_cases.py ........................................... [ 63%]
+..................                                                       [ 67%]
+tests\validate\test_completeness.py .........................            [ 73%]
+tests\validate\test_grounding.py ........................                [ 78%]
+tests\validate\test_plausibility.py ..................................   [ 86%]
+tests\validate\test_purity.py .......................................... [ 95%]
+...................                                                      [100%]
+
+============================= 446 passed in 1.81s =============================
+```
+
+**Changes**
+- [arithmetic.py](tallyproof/validate/arithmetic.py): the lines check is skipped when no line has a printed amount. `TOTAL_MISMATCH` still applies.
+- [builders.py](tests/builders.py): the new `no_printed_amounts` variant (no findings).
+- [SPEC.md](docs/SPEC.md): the Â§6.3 and Â§6.4 tables now match Rev-30 to Rev-32, and there's a new Rev-32 row. I also updated two sentences in Â§6.1 (the definition of L and the note on `info`) that contradicted Rev-30 and Rev-31.
+- [TRACEABILITY.md](docs/TRACEABILITY.md) and [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md): updated.
+
+**Still open:** Rev-23 to Rev-29 are in Â§13 marked "to be reviewed by project owner", and the Â§5 and Â§6 wording doesn't reflect them yet.
+````
