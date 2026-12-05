@@ -4,6 +4,7 @@ import pytest
 
 from builders import CASES, PATCHED_MARKERS, case
 from tallyproof import config
+from tallyproof.confidence import assign_band
 from tallyproof.models import Severity
 from tallyproof.validate import validate
 from tallyproof.validate.findings import CATALOGUE, make
@@ -64,7 +65,9 @@ def test_case_codes(name, monkeypatch):
     """AC-21–AC-31: the finding codes of a case are exactly its CASES codes (duplicates counted)."""
     for marker, code in PATCHED_MARKERS.get(name, {}).items():
         monkeypatch.setitem(config.CURRENCY_MARKERS, marker, code)
-    findings = validate(case(name))
+    evidence = case(name)
+    findings = validate(evidence)
+    assert assign_band(findings, evidence) == CASES[name].band  # AC-33
     assert sorted(f.code for f in findings) == sorted(CASES[name].codes), [f.message for f in findings]
     for finding in findings:
         assert finding.message

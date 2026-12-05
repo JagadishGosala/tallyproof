@@ -303,3 +303,37 @@
   - REQ-11 and REQ-14 in TRACEABILITY still cite the live smoke run; the v1 records it wrote no longer exist.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-05 22:36 — D1 Confidence and CSV output
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "assign_band(findings, evidence) follows §7 exactly. Add a band to every CASES entry and assert it in test_cases.py." / "rows sorted FAILED→LOW→MEDIUM→HIGH then by file name" / "Text cells (vendor, description, messages) that start with = + @ or - get a leading '"
+- **What you produced:** `tallyproof/confidence.py`, `output.py`; `tests/test_confidence.py`, `test_output.py`, `tests/validate/test_cases.py` (band assertion), `tests/builders.py` (2 variants, `document_result`); `docs/TRACEABILITY.md`. Smoke rulings (a) and (b) were already in place (Rev-52, Rev-53). Tests: 600 before; failing run: 3 collection errors; 781 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - Sort follows SPEC §8.3 / AC-38 (band, finding count descending, file), not the shorter wording in the request.
+  - CASES already carried a band per entry; the assertion was added.
+  - Formula escaping also covers file, duplicate_of, missing_values, printed-text and source columns; no Revisions row (text proposed in the reply).
+  - `DocumentResult` is defined in `output.py` (`models.py` is not in D1's files).
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:39 — D2 Pipeline, CLI run, offline end-to-end
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "The pipeline runs: ingest/duplicates → preprocess → OCR (cached) → primary → second → validate → band → CSV, across PARALLELISM workers." / "Output must be byte-identical across runs" / "e2e tests use replay/fake backends only."
+- **What you produced:** `tallyproof/pipeline.py`, `cli.py` (`run`); `tests/test_pipeline.py`, `test_cli.py`, `tests/builders.py` (`e2e_folder`, fake backend); `docs/TRACEABILITY.md`. Tests: 781 before; failing run: `test_pipeline.py` collection error, `test_cli.py` 4 failed / 3 passed; 812 passed after. Also ran `tallyproof run data/receipts --offline` twice to the scratchpad: 45 documents FAILED (no model records), identical bytes, `cache/` unchanged. No live calls.
+- **Uncertainties / assumptions you made:**
+  - The second read's failure reason is logged to stderr only, not written into `review_reasons`, so a live run and its offline replay give the same bytes.
+  - With a primary record, offline runs skip preprocessing; offline runs never run OCR.
+  - OCR calls are serialised with a lock (shared engine, 2 workers).
+  - An unexpected exception is reported in the CSV by type name only; the traceback goes to stderr.
+  - The CLI summary prints paths with forward slashes.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:40 — Rev-54 (formula-safe text cells; second-read reason not in CSV)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Apply Rev-54 as proposed. Full pytest, AI log, STOP."
+- **What you produced:** `docs/SPEC.md` (REQ-15, REQ-39, §8.3 wording, §13 Rev-54), `docs/TRACEABILITY.md` (header). No code or tests changed: the behaviour was implemented in D1 and D2. Tests: 812 before, 812 passed, 1 deselected after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - Existing formula-escape tests cover `file`, `vendor`, `description`, `review_reasons`, `date_printed` and `currency_printed`; none feeds a formula start into `duplicate_of` or the two source columns.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

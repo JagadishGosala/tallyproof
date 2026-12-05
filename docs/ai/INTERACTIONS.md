@@ -1078,3 +1078,94 @@ Rev-53 is applied and the full suite passes: **600 passed, 1 deselected**. I mad
 - **`v2` has never been run live:** whether the new sentence fixes the two-row split on `X51005361923` is still unknown. Checking would cost 2 `claude -p` and 2 Gemini calls for both smoke images, which also gives you fresh records to review.
 - **Uncommitted work:** C1, the smoke test and the last few rulings are all still uncommitted. This is a good point to review and commit before Batch D.
 ````
+
+### 2026-12-05 22:33:55 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+First, if not already done: apply the smoke rulings, test-first.
+(a) Â§6.2 text grounding matches a description or vendor against its cited lines joined with a space, in cited order.
+(b) primary_v2.md + second_v2.md: identical to v1 plus the rule "an item name line followed by its quantity/price line is one item". Bump CURRENT.
+Add a Revisions row for each.
+
+Then do D1 and D2 from docs/TASKS.md in order, test-first.
+D1:
+- assign_band(findings, evidence) follows Â§7 exactly. Add a band to every CASES entry and assert it in test_cases.py.
+- Add a case shaped like the smoke results (OCR + agreeing second read + only soft/info findings) that comes out MEDIUM, and one with only info findings that comes out HIGH.
+- CSVs: UTF-8 with BOM, rows sorted FAILEDâ†’LOWâ†’MEDIUMâ†’HIGH then by file name, amounts via format_amount.
+- Source columns show the served model ids (Rev-42).
+- Text cells (vendor, description, messages) that start with = + @ or - get a leading ' so spreadsheets don't run them as formulas. Amount cells are untouched, so negatives stay numbers.
+D2:
+- The pipeline runs: ingest/duplicates â†’ preprocess â†’ OCR (cached) â†’ primary â†’ second â†’ validate â†’ band â†’ CSV, across PARALLELISM workers.
+- reference_date comes from the primary record's created_at, never today.
+- --offline never calls a model.
+- One document's failure gives a FAILED row and the run continues. Duplicates follow REQ-03.
+- Output must be byte-identical across runs: deterministic order, no run timestamps in the CSVs.
+- e2e tests use replay/fake backends only.
+Update TRACEABILITY with real pytest results and append one AI log entry per task. Don't commit. STOP after D2 and report files, decisions and the pytest summary.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 22:40:09 · REPLY · session 4a8033d0
+
+````text
+D1 and D2 are done and the full suite passes: **812 passed, 1 deselected** (600 before). I made no live calls, committed nothing, and I've stopped.
+
+Your two smoke rulings were already applied: joined-line grounding (Rev-52) and the `v2` prompts (Rev-53, with your later "repeats the item name" wording), so I left them as they were.
+
+| Task | Failing run before the code | Suite after |
+|---|---|---|
+| D1 | 3 collection errors | 781 passed |
+| D2 | `test_pipeline.py` collection error; `test_cli.py` 4 failed, 3 passed | 812 passed |
+
+**Real-data check:** I ran `tallyproof run data/receipts --offline` twice. All 45 documents came out FAILED (there are no cached model responses), the one duplicate pair was detected, the two outputs were byte-identical, and `cache/` was unchanged.
+
+## Files
+- **D1:** [confidence.py](tallyproof/confidence.py), [output.py](tallyproof/output.py), [test_confidence.py](tests/test_confidence.py), [test_output.py](tests/test_output.py), plus the band assertion in [test_cases.py](tests/validate/test_cases.py).
+- **D2:** [pipeline.py](tallyproof/pipeline.py), [cli.py](tallyproof/cli.py), [test_pipeline.py](tests/test_pipeline.py), [test_cli.py](tests/test_cli.py).
+- **Shared:** [builders.py](tests/builders.py) (the two smoke-shaped cases, `e2e_folder`, fake backends), TRACEABILITY, and one AI log entry per task.
+
+## Decisions to check
+- **Sort order (differs from your wording):** you asked for band, then file name. SPEC Â§8.3 and AC-38 put finding count (descending) between them, and I followed SPEC. If you meant to drop it, it's a one-line change plus a Revisions row.
+- **Second-read failure cause:** the CSV says only that the second read is unavailable, and the cause (no key, HTTP 429 and so on) goes to stderr. Otherwise a live run and its offline replay would produce different bytes.
+- **Formula protection:** besides vendor, description and messages, it covers file names, the printed date and currency cells, and the source columns.
+- **OCR runs one at a time:** the two workers share one engine.
+- **Offline runs:** they never run OCR, and they skip preprocessing when a primary record exists.
+- **Unexpected errors:** the CSV shows only the error type; the traceback goes to stderr.
+
+## Proposed Rev-54 (not applied)
+These two behaviours aren't in SPEC yet:
+> Â§8, REQ-39, REQ-15: Text cells (file, vendor, description, review_reasons, missing_values, duplicate_of, date_printed, currency_printed, source columns) that begin with `=`, `+`, `@` or `-` are prefixed with `'`; amount, quantity and date cells are not. The reason a second read is unavailable is logged, not written to the CSV.
+
+## Before D3
+- **Call count:** the prompts are now `v2`, so all 44 unique images need new reads, including the two smoke images. That fits D3's limit of 45 per service.
+- **Gemini rate limits:** I don't know your tier's quota. A 429 gets one retry and then isn't cached, so running again fills only the gaps. Those rows show as MEDIUM or worse until then.
+- **Golden labels:** worth checking them against the current field definitions before evaluating the D3 output.
+````
+
+### 2026-12-05 22:40:37 · PROMPT · session 4a8033d0
+
+````text
+Apply Rev-54 as proposed. Full pytest, AI log, STOP.
+````
+
+### 2026-12-05 22:41:07 · REPLY · session 4a8033d0
+
+````text
+Rev-54 is applied. The full suite still passes (**812 passed, 1 deselected**) and the AI log has its entry. I made no live calls, committed nothing, and I've stopped.
+
+**Changes**
+- **[SPEC.md](docs/SPEC.md):** the Rev-54 row as proposed, with matching wording in REQ-15, REQ-39 and Â§8.3.
+- **[TRACEABILITY.md](docs/TRACEABILITY.md):** header updated.
+- **Code and tests:** unchanged, since this behaviour was already built in D1 and D2.
+
+**One small test gap:** the formula-protection tests don't feed a leading `=`, `+`, `@` or `-` into `duplicate_of` or the two source columns, though the code protects all three. I can add that test if you like.
+
+D1, D2 and this revision are all still uncommitted. D3, the live run over all the samples, comes next once you've reviewed and committed.
+````
+
+### 2026-12-05 22:42:07 · PROMPT · session 4a8033d0
+
+````text
+Add the formula-protection test for duplicate_of and both source columns. Full pytest, STOP.
+````

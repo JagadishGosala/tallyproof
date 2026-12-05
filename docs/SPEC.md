@@ -95,7 +95,7 @@ Each requirement is one testable statement. `(review)` marks requirements verifi
 - **REQ-12** Documents are processed by a worker pool of `PARALLELISM` workers, each running one document's model calls in sequence.
 - **REQ-13** A primary failure (non-zero exit, timeout, invalid output, offline cache miss) or any unexpected exception while processing one document gives that document a FAILED row whose message names the cause, and the run continues to completion.
 - **REQ-14** The second-read request contains only the preprocessed image, the current `second` prompt and the `SecondRead` schema (vendor, date, subtotal, tax, total, currency): no OCR text and no primary output. It is sent to `GEMINI_MODEL` with the schema as `response_json_schema`, temperature 0 and a client timeout of `GEMINI_TIMEOUT_S`.
-- **REQ-15** If the second read is unavailable (no `GEMINI_API_KEY`, error, HTTP 429 or 503 after one retry, invalid output, offline cache miss) the document continues with a `SECOND_READ_UNAVAILABLE` finding. The single retry after a 429 or 503 waits min(server retry delay, `GEMINI_RETRY_MAX_WAIT_S`), or `GEMINI_RETRY_MAX_WAIT_S` when the server gives no delay.
+- **REQ-15** If the second read is unavailable (no `GEMINI_API_KEY`, error, HTTP 429 or 503 after one retry, invalid output, offline cache miss) the document continues with a `SECOND_READ_UNAVAILABLE` finding. The reason is logged to stderr, not written to the CSV (Rev-54). The single retry after a 429 or 503 waits min(server retry delay, `GEMINI_RETRY_MAX_WAIT_S`), or `GEMINI_RETRY_MAX_WAIT_S` when the server gives no delay.
 - **REQ-16** (review) Only modules under `tallyproof/extractors/` import a model SDK or start the `claude` process; every model call goes through the `Extractor` interface (DESIGN §5).
 
 ### Cache and reproducibility
@@ -128,7 +128,7 @@ Each requirement is one testable statement. `(review)` marks requirements verifi
 - **REQ-36** `receipts.csv` has exactly one row per input document counted by REQ-01 (including FAILED and duplicate documents) with the columns of §8.1 in that order.
 - **REQ-37** `line_items.csv` has one row per extracted line item of each document that is neither FAILED nor a duplicate, with the columns of §8.2.
 - **REQ-38** Rows are sorted as in §8.3.
-- **REQ-39** Both files are UTF-8 with BOM, CRLF line endings, comma-delimited, minimal quoting; dates are ISO `YYYY-MM-DD`; amounts are plain decimals with the printed number of decimal places and a leading `-` for negatives; unknown values are empty cells, never `0`.
+- **REQ-39** Both files are UTF-8 with BOM, CRLF line endings, comma-delimited, minimal quoting; dates are ISO `YYYY-MM-DD`; amounts are plain decimals with the printed number of decimal places and a leading `-` for negatives; unknown values are empty cells, never `0`. A text cell (`file`, `vendor`, `description`, `review_reasons`, `missing_values`, `duplicate_of`, `date_printed`, `currency_printed`, `primary_source`, `second_source`) that begins with `=`, `+`, `@` or `-` is prefixed with `'`; amount, quantity and date cells are not (Rev-54).
 - **REQ-40** `review_reasons` lists finding messages ordered fail → hard → soft → info, joined by ` | `; `missing_values` names each empty brief field (vendor, date, currency, subtotal, tax, total) with its reason.
 
 ### CLI
@@ -329,6 +329,7 @@ Rows only for documents that are neither FAILED nor duplicates (REQ-37), so no l
 - `receipts.csv`: band rank FAILED < LOW < MEDIUM < HIGH; then `finding_count` descending; then `file` ascending (ordinal string compare).
 - `line_items.csv`: documents in `receipts.csv` order, then `line_no` ascending.
 - Header row always written, also for an empty input folder. No timestamps in either file.
+- Text cells that a spreadsheet would read as a formula are prefixed with `'` (REQ-39, Rev-54).
 
 ## 9. Golden-set file format
 
@@ -549,3 +550,4 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-51 | 2026-12-05 | REQ-04, REQ-05, REQ-17 | Quality metrics are measured on the cropped content before auto-contrast and downscaling. Transparent areas are placed on white, and only the first page of a multi-page image is used. `PREPROCESS_VERSION` (`config.py`) is part of the OCR cache key and the model records; it is bumped when the preprocessing code changes. | §4 did not say | project owner 2026-12-05 |
 | Rev-52 | 2026-12-05 | §6.2, REQ-24 | A value cited from several OCR lines is matched against those lines joined with single spaces, in citation order (previously: against any one cited line). | Wrapped item names could never be grounded (live smoke) | project owner 2026-12-05 |
 | Rev-53 | 2026-12-05 | §5.2, AC-15, AC-19, AC-55 | Prompts are `primary-v2` / `second-v2`. Both add: an item name printed on its own line, with its quantity and price on the next line, is one line item, not two — also when the quantity/price line repeats the item name; this takes precedence over the Rev-50 unpriced-row rule. AC examples that name `v1` or patch the registry to `v2` read as the current and next version. | The name row and the priced row were returned as two items (live smoke) | project owner 2026-12-05 |
+| Rev-54 | 2026-12-05 | §8, REQ-39, REQ-15 | Text cells (`file`, `vendor`, `description`, `review_reasons`, `missing_values`, `duplicate_of`, `date_printed`, `currency_printed`, `primary_source`, `second_source`) that begin with `=`, `+`, `@` or `-` are prefixed with `'`; amount, quantity and date cells are not. The reason a second read is unavailable is logged, not written to the CSV. | Spreadsheets must not run document text as formulas; live and replayed runs must give the same bytes | project owner 2026-12-05 |

@@ -1,12 +1,19 @@
 """Command-line entry point `tallyproof` (SPEC §10).
 
-Batch A provides the argument parser only (AC-40, help part). `run` is implemented in
-task D2 and `eval` in task E3; until then they report that and exit 1.
+`run` writes both CSVs: stdout gets the one summary line, everything else goes to stderr. Exit
+codes: 0 written, 1 fatal, 2 usage (argparse). `eval` is implemented in task E3; until then it
+reports that and exits 1.
 """
 
 import argparse
+import logging
 import sys
+from collections import Counter
 from pathlib import Path
+
+from tallyproof.models import Band
+
+log = logging.getLogger("tallyproof")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -27,11 +34,52 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _run(input_dir: Path, out_dir: Path, offline: bool) -> int:
+    # Imported here so that `--help` stays quick.
+    from tallyproof.output import write_csvs
+    from tallyproof.pipeline import run_pipeline
+
+    if not input_dir.is_dir():
+        log.error("error: input folder not found: %s", input_dir)
+        return 1
+    try:  # fail before any document is processed
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        log.error("error: cannot write to %s (%s)", out_dir, type(exc).__name__)
+        return 1
+    try:
+        results = run_pipeline(input_dir, offline=offline)
+    except OSError as exc:
+        log.error("error: cannot read %s (%s)", input_dir, type(exc).__name__)
+        return 1
+    try:
+        receipts, lines = write_csvs(results, out_dir)
+    except OSError as exc:  # e.g. the CSV is open in a spreadsheet
+        log.error("error: cannot write to %s (%s)", out_dir, type(exc).__name__)
+        return 1
+    counts = Counter(result.band for result in results)
+    bands = ", ".join(f"{band.value} {counts[band]}" for band in Band)
+    print(f"{len(results)} documents: {bands}. Wrote {receipts.as_posix()} and {lines.as_posix()}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    task = {"run": "D2", "eval": "E3"}[args.command]
-    print(f"tallyproof {args.command}: not implemented yet (task {task})", file=sys.stderr)
-    return 1
+    if args.command == "eval":
+        print("tallyproof eval: not implemented yet (task E3)", file=sys.stderr)
+        return 1
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    previous = (log.level, log.propagate)
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    try:
+        return _run(args.input_dir, args.out, args.offline)
+    finally:
+        log.removeHandler(handler)
+        log.setLevel(previous[0])
+        log.propagate = previous[1]
 
 
 if __name__ == "__main__":

@@ -78,6 +78,7 @@ clean_exclusive's: 3.00 + 8.79 = 11.79; 11.79 + 0.71 = 12.50.
   duplicate / duplicate_unreadable    same bytes as a.png
 """
 
+import hashlib
 import io
 import json
 import shutil
@@ -658,6 +659,30 @@ variant(
 )
 
 
+# --- D1: bands, shaped like the live smoke results ---
+#   smoke_like_medium     clean_exclusive numbers; no currency marker; description cites the wrong
+#                         line; tax rate partly legible
+#   smoke_like_info_only  clean_exclusive numbers; no currency marker
+def _no_marker(evidence: Evidence) -> Evidence:
+    return reprinted("clean_exclusive", {7: line("TOTAL 12.50", total="12.50")})(evidence)
+
+
+def _smoke_like(evidence: Evidence) -> Evidence:
+    evidence = _no_marker(evidence)
+    rows = list(evidence.primary.line_items)
+    rows[0] = rows[0].model_copy(update={"description": cited("PEN BLUE", "L01")})
+    return primary_with(
+        line_items=rows, tax_rate=Field(text=None, lines=["L06"], null_reason="partly_legible")
+    )(evidence)
+
+
+variant(
+    "smoke_like_medium", "clean_exclusive", _smoke_like,
+    Band.MEDIUM, "CURRENCY_NOT_PRINTED", "LINE_ITEMS_NOT_GROUNDED", "FIELD_ILLEGIBLE",
+)
+variant("smoke_like_info_only", "clean_exclusive", _no_marker, Band.HIGH, "CURRENCY_NOT_PRINTED")
+
+
 # Every SPEC §6 code that is built: (a case that triggers it, a case where it is not applicable).
 COVERAGE: dict[str, tuple[str, str]] = {
     "OCR_UNAVAILABLE": ("ocr_unavailable_second_agrees", "clean_exclusive"),
@@ -869,3 +894,113 @@ class FakeOcr:
         if self.error:
             raise self.error
         return list(self.items)
+
+
+# --- Results for the output stage (batch D) ---
+def document_result(evidence: Evidence, rel_path: str = "r.png", **updates):
+    """A DocumentResult as the pipeline builds it, from a case's evidence."""
+    from tallyproof.confidence import assign_band
+    from tallyproof.models import Quality
+    from tallyproof.output import DocumentResult
+    from tallyproof.validate import validate
+
+    findings = validate(evidence)
+    values = {
+        "rel_path": rel_path,
+        "sha256": SHA256,
+        "band": assign_band(findings, evidence),
+        "findings": findings,
+        "evidence": evidence,
+        "duplicate_of": evidence.duplicate_of,
+        "quality": Quality(content_width=407, content_height=756, sharpness=4568.5, contrast=44.0),
+        "primary_source": "claude-code-claude-sonnet-5/primary-v2" if evidence.primary else "",
+        "second_source": "gemini-gemini-3.5-flash-lite/second-v2" if evidence.second else "",
+    }
+    values.update(updates)
+    return DocumentResult(**values)
+
+
+# --- End-to-end folder, cache records and fake backends (task D2) ---
+E2E_CREATED_AT = "2026-12-05T10:00:00+00:00"
+E2E_CASES = {"a.png": "clean_exclusive", "b.png": "clean_inclusive", "c.png": "gst_zero_period"}
+
+
+def sha256_of(path: Path) -> str:
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def write_response_records(cache_dir: Path, sha256: str, evidence: Evidence) -> None:
+    """Primary and second-read cache records for one document, as a live run writes them."""
+    from tallyproof import cache, config, prompts
+
+    meta = {
+        "preprocess_version": config.PREPROCESS_VERSION,
+        "quality": {"content_width": 400, "content_height": 600, "sharpness": 10.0, "contrast": 20.0},
+    }
+    lines = [line.model_dump(mode="json") for line in evidence.ocr_lines or []]
+    for role, backend, model, served, raw in (
+        ("primary", config.PRIMARY_BACKEND, config.CLAUDE_MODEL, "claude-sonnet-5", primary_json(evidence)),
+        ("second", config.SECOND_BACKEND, config.GEMINI_MODEL, "gemini-served", second_json(evidence)),
+    ):
+        request_meta = {**meta, "served_model": served}
+        if role == "primary":
+            request_meta["ocr_lines"] = lines or None
+        version = prompts.version(role)
+        cache.write_record(
+            cache.model_record_path(cache_dir, sha256, version, backend, model),
+            {
+                "format": cache.FORMAT, "sha256": sha256, "role": role, "prompt_version": version,
+                "backend": backend, "model": model, "created_at": E2E_CREATED_AT,
+                "request_meta": request_meta, "raw_text": raw,
+            },
+        )
+
+
+def e2e_folder(tmp: Path) -> tuple[Path, Path]:
+    """The SPEC §11 input folder and a cache holding records for a.png and b.png only."""
+    folder = ingest_folder(tmp)
+    cache_dir = Path(tmp) / "cache"
+    for name in ("a.png", "b.png"):
+        write_response_records(cache_dir, sha256_of(folder / name), case(E2E_CASES[name]))
+    return folder, cache_dir
+
+
+class FakeBackend:
+    """A live backend stand-in: answers by file hash and records every request."""
+
+    def __init__(self, role: str, answers: dict, served: str | None = None, error: Exception | None = None):
+        from tallyproof import config
+
+        self.role = role
+        self.backend, self.model = (
+            (config.PRIMARY_BACKEND, config.CLAUDE_MODEL)
+            if role == "primary"
+            else (config.SECOND_BACKEND, config.GEMINI_MODEL)
+        )
+        self.served = served or ("claude-sonnet-5" if role == "primary" else "gemini-served")
+        self.answers, self.error, self.requests = answers, error, []
+
+    def extract(self, request):
+        from tallyproof.extractors.base import ExtractionResponse
+
+        self.requests.append(request)
+        if self.error:
+            raise self.error
+        evidence = case(self.answers[request.sha256])
+        return ExtractionResponse(
+            raw_text=primary_json(evidence) if self.role == "primary" else second_json(evidence),
+            backend=self.backend,
+            model=self.model,
+            prompt_version=request.prompt_version,
+            created_at=E2E_CREATED_AT,
+            request_meta={"served_model": self.served},
+        )
+
+
+def e2e_answers(folder: Path) -> dict:
+    return {sha256_of(folder / name): layout for name, layout in E2E_CASES.items()}
+
+
+def e2e_ocr_items(layout: str = "clean_exclusive") -> list:
+    """The printed lines of a layout as an OCR engine reports them."""
+    return [ocr_item(text, 20 * number, score=0.95) for number, (text, _) in enumerate(LAYOUTS[layout], 1)]
