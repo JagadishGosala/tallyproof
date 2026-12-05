@@ -1,0 +1,14 @@
+{
+  "file": "X51005288570.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "SECURE PARKING CORPORATION S/B",
+  "date": "2018-03-23",
+  "currency": "MYR",
+  "subtotal": "0.94",
+  "tax": "0.06",
+  "total": "1.00",
+  "line_items": [],
+  "notes": "Parking ticket, no line items. Subtotal = 'Parking Fee RM 0.94' (pre-GST amount; not labelled subtotal, judgement call). Tax = 'Add GST RM 0.06'. Total = '*AMT RM 1.00'. Date printed 23.03.18 (entry/exit)."
+}

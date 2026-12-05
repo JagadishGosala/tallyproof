@@ -1,0 +1,39 @@
+{
+  "file": "X51005337877.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "UROKO JAPANESE CUISINE SDN BHD",
+  "date": "2018-03-20",
+  "currency": "MYR",
+  "subtotal": "46.00",
+  "tax": "3.00",
+  "total": "53.00",
+  "line_items": [
+    {
+      "description": "KO NABE INANIWA UDON",
+      "quantity": "1",
+      "unit_price": "24.00",
+      "amount": "24.00"
+    },
+    {
+      "description": "GREEN TEA",
+      "quantity": "1",
+      "unit_price": "1.00",
+      "amount": "1.00"
+    },
+    {
+      "description": "GYOZA 5pcs",
+      "quantity": "1",
+      "unit_price": "15.00",
+      "amount": "15.00"
+    },
+    {
+      "description": "GARLIC CHAHAN",
+      "quantity": "1",
+      "unit_price": null,
+      "amount": "6.00"
+    }
+  ],
+  "notes": "Subtotal = 'Total : 46.00' (before discount (.00), service charge 4.00 and GST 3.00). Total = Grand/Net Total 53.00. GARLIC CHAHAN has '@' with no unit price, followed by '[TA]'. Handwriting at top ignored."
+}

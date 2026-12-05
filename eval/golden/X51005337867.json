@@ -1,0 +1,27 @@
+{
+  "file": "X51005337867.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "OLDTOWN WHITE COFFEE",
+  "date": "2018-03-22",
+  "currency": "MYR",
+  "subtotal": "25.94",
+  "tax": "1.71",
+  "total": "30.25",
+  "line_items": [
+    {
+      "description": "ST30",
+      "quantity": "1",
+      "unit_price": null,
+      "amount": "13.87"
+    },
+    {
+      "description": "HS4",
+      "quantity": "1",
+      "unit_price": null,
+      "amount": "12.07"
+    }
+  ],
+  "notes": "Guest check ('THIS IS NOT A RECEIPT'). Legal name 'Old Town Kopitiam Sdn Bhd' printed under brand; vendor taken as the brand line. Set items ST30 and HS4 each have 2 unpriced component lines (BR10 Stm Ginger R, TF2 (H) Teh Tarik; SN5 Curry Mee, TF7 (C) Lemon T) not listed as separate items. Service charge 10% 2.59; 'Total: 30.24'; rounding 0.01; total = 'Amount Due 30.25'. Handwritten 'SY LEE' / 'XW' ignored."
+}

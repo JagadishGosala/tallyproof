@@ -1,6 +1,6 @@
 # TallyProof: traceability
 
-Updated for SPEC draft v2 (Rev-01–Rev-14; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
+Updated for SPEC draft v2 (Rev-01–Rev-16; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
 
 All fixtures come from `tests/builders.py`. Implementation paths are under `tallyproof/` unless they start with `tests/`, `eval/` or are repo-root files.
 
@@ -50,7 +50,7 @@ All fixtures come from `tests/builders.py`. Implementation paths are under `tall
 | REQ-40 | Plain-English `review_reasons`, `missing_values` | `output.py`, `validate/findings.py` | AC-39, AC-26, AC-29 · `tests/test_output.py` | | |
 | REQ-41 | `run` CLI, stdout/stderr, exit codes | `cli.py` | AC-40 · `tests/test_cli.py` | | |
 | REQ-42 | `eval` CLI | `cli.py`, `evaluation/report.py` | AC-41 · `tests/evaluation/test_eval_cli.py` | | |
-| REQ-43 | Golden file format and validation | `evaluation/golden.py` | AC-42 · `tests/evaluation/test_golden.py` | | |
+| REQ-43 | Golden file format and validation (incl. `verified_by`, closed key set) | `evaluation/golden.py` | AC-42 · `tests/evaluation/test_golden.py` | | |
 | REQ-44 | Golden regression: HIGH precision 100 %, ≤ 1 clean false flag | `tests/test_golden_regression.py`, `config.py` | AC-43 · `tests/test_golden_regression.py` | | |
 | REQ-45 | Per-field accuracy, per-band precision (reported) | `evaluation/golden.py`, `evaluation/report.py` | AC-41, AC-44 · `tests/evaluation/test_golden.py` | | |
 | REQ-46 | `eval --live` writes to a separate folder | `cli.py`, `evaluation/report.py` | AC-45 · `tests/evaluation/test_eval_cli.py` | | |

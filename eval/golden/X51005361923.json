@@ -1,0 +1,21 @@
+{
+  "file": "X51005361923.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "SWC ENTERPRISE SDN BHD",
+  "date": "2018-01-02",
+  "currency": null,
+  "subtotal": null,
+  "tax": "0.24",
+  "total": "4.20",
+  "line_items": [
+    {
+      "description": "5X8 500G (1X60)",
+      "quantity": "1",
+      "unit_price": "4.20",
+      "amount": "4.20"
+    }
+  ],
+  "notes": "Small faint receipt in the middle of an A4 scan; readable when cropped. Item printed as '5X8 500G (1X60)' then '5X8 500G 1 4.20 4.20'; description taken from the first line (judgement call). No RM printed in the visible text, so currency null. Tax = 'GST @6% Included In Total 0.24' (the % digit is smudged). Cash 50.20, change 46.00."
+}

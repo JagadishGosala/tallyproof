@@ -29,7 +29,7 @@ A command-line tool that extracts vendor, date, line items, subtotal, tax, total
 ## Commands
 - Install: `uv sync`
 - Tests: `uv run pytest` (live: `uv run pytest -m live`)
-- Run: `uv run tallyproof run samples/receipts --out out/` · from cache only: add `--offline`
+- Run: `uv run tallyproof run data/receipts --out out/` · from cache only: add `--offline`
 - Evaluate: `uv run tallyproof eval` (cached) · `uv run tallyproof eval --live`
 - Environment: Windows 11, PowerShell. Use `pathlib`; never hard-code path separators.
 

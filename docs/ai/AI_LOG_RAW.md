@@ -42,5 +42,29 @@
   - Case built from `clean_exclusive`, so the second read's currency also agrees (otherwise `CURRENCY_DISAGREES` would be added).
   - Checked against §6–§7 that no rule change is needed: grounding is N/A without OCR, the second read confirms total so `TOTAL_UNSUPPORTED` and `NO_EVIDENCE` don't fire, and H1 fails so the band is MEDIUM.
 - **Verification:** TODO (human)
+- **Corrections:** Added one more test to cover failures
+
+### 2026-12-05 20:22 — SPEC Rev-15: sample folder `samples/receipts/` → `data/receipts/`
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), continued session
+- **Prompt excerpt:** "Rename the sample input folder from samples/receipts/ to data/receipts/ everywhere (SPEC, DESIGN, TASKS, config, CLI defaults) and record it as a SPEC Revisions row."
+- **What you produced:** `docs/SPEC.md`: path changed in §1.1 (`SAMPLES_DIR` default), A-01, §9.1 golden `file` description, AC-53 command; §13 row Rev-15. `docs/TRACEABILITY.md`: header revision range now Rev-01–Rev-15. DESIGN.md and TASKS.md contain no occurrence of the path, so they were not changed. Counts unchanged: 54 REQs, 54 ACs, 20 tasks. No code; 0 tests before / 0 after.
+- **Uncertainties / assumptions you made:**
+  - Kept the constant name `SAMPLES_DIR`; only its value changed.
+  - "Config" and "CLI defaults" exist only as SPEC text (no code yet); `run` takes a required `INPUT_DIR`, so no CLI default changed.
+  - Did not edit `CLAUDE.md` (line 32 run command), `docs/PRODUCT_BRIEF.md` (line 27) or the `.gitignore` comment (line 21), which still say `samples/`; they were not in the named file list.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 20:37 — data/ path in CLAUDE.md, brief, .gitignore; SPEC Rev-16: golden `verified_by`
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), continued session
+- **Prompt excerpt:** "Make the suggested changes as well." / "In SPEC §9.1 add a required golden key "verified_by" (string: who checked the labels against the image; "labelled_by" may be "claude-draft"), update AC-42's golden() builder and loader cases to match, state that any other unknown key is rejected, and add a §13 Revisions row for it."
+- **What you produced:** `CLAUDE.md` (run command), `docs/PRODUCT_BRIEF.md` (sample set path), `.gitignore` (Keep comment): `samples/` → `data/`. `docs/SPEC.md`: §9.1 example and rules (`verified_by` required, `labelled_by` may be `claude-draft`, closed top-level and line-item key sets), A-11, REQ-43, §11 `golden()` builder (`MISSING`, `line_item_overrides`), AC-42 (2 loading + 8 rejecting cases), §13 Rev-16. `docs/DESIGN.md` (golden-set wording, new risk row), `docs/TASKS.md` (labelling step), `docs/TRACEABILITY.md` (header, REQ-43 summary). Checked the 10 existing `eval/golden/*.json`: all have exactly the 12 top-level and 4 line-item keys, `labelled_by: claude-draft`, `verified_by` set. Counts unchanged: 54 REQs, 54 ACs, 20 tasks. No code; 0 tests before / 0 after.
+- **Uncertainties / assumptions you made:**
+  - Added that `verified_by` must be non-empty and not `claude-draft` (so a draft can't verify itself); not stated in the request.
+  - Applied "unknown key is rejected" to line-item objects as well as the top level.
+  - Changed A-11 and the TASKS labelling step, which said labels are not pre-filled by a model and conflicted with `claude-draft`; added a DESIGN risk row on model-drafted labels anchoring the verifier.
+  - Rev-15 row left as written (it says SPEC-only); the CLAUDE.md/brief/.gitignore path edits are recorded here, not in SPEC, since those files are outside SPEC.
+  - `samples/receipts/` still exists on disk alongside `data/receipts/`; not touched.
+- **Verification:** TODO (human)
 - **Corrections:** TODO (human)
 

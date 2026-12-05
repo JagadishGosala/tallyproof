@@ -1,0 +1,39 @@
+{
+  "file": "X51005230657.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "CROSS CHANNEL NETWORK SDN. BHD.",
+  "date": "2017-12-31",
+  "currency": "MYR",
+  "subtotal": "7.95",
+  "tax": "0.45",
+  "total": "7.95",
+  "line_items": [
+    {
+      "description": "20MM HERO PVC CONDUIT PIPE",
+      "quantity": "1",
+      "unit_price": "1.7000",
+      "amount": "1.80"
+    },
+    {
+      "description": "15A PVC CONNECTOR",
+      "quantity": "1",
+      "unit_price": "1.8000",
+      "amount": "1.91"
+    },
+    {
+      "description": "R & B-C/CLIP 8MM X 100PCS CABLE CLIPS",
+      "quantity": "1",
+      "unit_price": "3.5000",
+      "amount": "3.71"
+    },
+    {
+      "description": "3\" X 3\" 2862 A1 PVC NUT BOX",
+      "quantity": "1",
+      "unit_price": "0.5000",
+      "amount": "0.53"
+    }
+  ],
+  "notes": "Unit prices (@) exclude GST, line amounts include it. Subtotal = 'Total Amt Incl. GST @ 6%: 7.95' (pre-rounding line); rounding adjustment printed blank. Total = 'Total Amt Payable 7.95'. Tax from GST summary (base 7.50). First character of '20MM' partly obscured by a punch hole. Paid 10.00, change 2.05."
+}

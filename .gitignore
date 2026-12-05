@@ -18,4 +18,4 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Keep: cache/ (model responses for offline replay), out/ (sample outputs), samples/, docs/ai/, transcripts/
+# Keep: cache/ (model responses for offline replay), out/ (sample outputs), data/, docs/ai/, transcripts/

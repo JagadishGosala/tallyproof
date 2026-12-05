@@ -1,0 +1,21 @@
+{
+  "file": "X00016469671.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "OJC MARKETING SDN BHD",
+  "date": "2019-01-02",
+  "currency": null,
+  "subtotal": "170.00",
+  "tax": null,
+  "total": "170.00",
+  "line_items": [
+    {
+      "description": "KINGS SAFETY SHOES KWD 805",
+      "quantity": "1",
+      "unit_price": "170.00",
+      "amount": "170.00"
+    }
+  ],
+  "notes": "'tan chay yee' printed above the letterhead is not the vendor. Item code 000000111 / P004 not part of description. No RM/MYR printed anywhere, so currency null. Subtotal = 'Total Amount: 170.00' (pre-rounding line). No tax printed (2019, no GST). Handwritten circled '170.00' ignored."
+}

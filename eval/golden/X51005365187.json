@@ -1,0 +1,51 @@
+{
+  "file": "X51005365187.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "F&P PHARMACY",
+  "date": "2018-03-02",
+  "currency": "MYR",
+  "subtotal": "30.68",
+  "tax": "1.22",
+  "total": "31.90",
+  "line_items": [
+    {
+      "description": "HOMECARE GASCOAL 50MG",
+      "quantity": "1",
+      "unit_price": "6.00",
+      "amount": "6.00"
+    },
+    {
+      "description": "P.P NAPROXEN NA 275 MG",
+      "quantity": "1",
+      "unit_price": "6.00",
+      "amount": "6.00"
+    },
+    {
+      "description": "YELLOW LOTION 30 ML",
+      "quantity": "1",
+      "unit_price": "4.30",
+      "amount": "4.30"
+    },
+    {
+      "description": "PANADOL SOLUBLE TABLET",
+      "quantity": "1",
+      "unit_price": "3.80",
+      "amount": "3.80"
+    },
+    {
+      "description": "PMS GAUZE BANDAGE 5CM X 4M",
+      "quantity": "1",
+      "unit_price": "6.50",
+      "amount": "6.50"
+    },
+    {
+      "description": "DETTOL 50 ML",
+      "quantity": "1",
+      "unit_price": "5.30",
+      "amount": "5.30"
+    }
+  ],
+  "notes": "Each item prints a barcode/code line, then the name below it. Two unit prices are printed: S/Price excl. GST (5.66, 6.00, 4.30, 3.58, 6.13, 5.00) and (GST) S/Price incl.; unit_price uses the GST-inclusive one, matching the amount (judgement call). Mixed SR 6% / ZRL 0%. Subtotal = 'Total Sales (Excluding GST) 30.68'; items sum line 31.90. Discount 0.00, rounding 0.00. Cash 50.00, change 18.10."
+}

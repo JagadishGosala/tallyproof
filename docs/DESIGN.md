@@ -95,7 +95,7 @@ tallyproof/
     baseline.py          naive "lines = subtotal" check
     report.py            metrics, report.md
 tests/                   unit tests per module; builders.py is the only fixture source (SPEC §11)
-eval/golden/             hand-labelled ground truth, one JSON per receipt
+eval/golden/             ground truth, one JSON per receipt (person-verified; SPEC §9.1)
 eval/synthetic/          generated blank.png, noise.png
 cache/                   committed model responses (public sample images only)
 ```
@@ -219,13 +219,13 @@ Four families of checks plus completeness, each a pure function over `Evidence`,
    - *Agreement*: a model from a different vendor, given only the image (no OCR, no primary answer), reads the same total and date. This catches errors shared by the primary and OCR (both misreading a faded digit the same way is less likely across a third, independent reader).
    HIGH requires all three. Each failure mode has at least two detectors, and the evidence sources fail for different reasons.
 2. **Rule-based and explainable.** Every non-HIGH row lists the findings that kept it from HIGH in words a finance reviewer can act on. No opaque score, no model self-assessment.
-3. **Measured, not asserted.** The meaning "HIGH ⇒ key values right" is tested against a hand-labelled golden set (per-band precision with counts, e.g. "7/7"), against planted errors (detection rate per mutation type) and against clean receipts (false-flag rate, compared with a naive "lines = subtotal" rule). The rules were fixed before measurement; tolerances live in `config.py`; changing them is a visible, reviewable diff whose effect the eval report shows.
+3. **Measured, not asserted.** The meaning "HIGH ⇒ key values right" is tested against a person-verified golden set (per-band precision with counts, e.g. "7/7"), against planted errors (detection rate per mutation type) and against clean receipts (false-flag rate, compared with a naive "lines = subtotal" rule). The rules were fixed before measurement; tolerances live in `config.py`; changing them is a visible, reviewable diff whose effect the eval report shows.
 
 Limitations, stated plainly: the golden set is small (~10), so precision is reported as counts, not a confidence interval; grounding proves "the OCR saw this text on that line", not that the printed value is right; a receipt with no line items, subtotal or tax (parking ticket) can be HIGH on grounding and agreement alone (accepted, SPEC Rev-11).
 
 ## 12. Evaluation design
 
-- **Golden set**: ~10 sample receipts hand-labelled by a person in `eval/golden/<stem>.json`, chosen to cover tax-exclusive, tax-inclusive, zero-rated mix, 0 % GST period, rounding, service charge, member discount, weighed item, credit note and parking ticket.
+- **Golden set**: ~10 sample receipts in `eval/golden/<stem>.json`, labelled (Claude may draft, `labelled_by: "claude-draft"`) and checked value by value against the image by a person (`verified_by`), chosen to cover tax-exclusive, tax-inclusive, zero-rated mix, 0 % GST period, rounding, service charge, member discount, weighed item, credit note and parking ticket.
 - **Regression (pytest, offline)**: replays cached responses for the golden receipts through the deterministic pipeline; asserts the targets: 100 % of HIGH receipts have vendor, date and total correct, and at most 1 clean receipt lands in LOW/FAILED. Per-field accuracy is reported, not asserted.
 - **Planted errors**: P1 digit change in total, P2 swapped subtotal/total, P3 dropped line item, P4 decimal shift in total, P5 changed tax, applied to the cached primary extraction (OCR and second read unchanged, simulating a primary misread). Plus synthetic blank and noise images run through the whole pipeline. Detection = band LOW or FAILED.
 - **Naive baseline**: how many clean golden receipts a "lines = subtotal" check would flag, next to our false-flag count.
@@ -261,6 +261,7 @@ Limitations, stated plainly: the golden set is small (~10), so precision is repo
 | Primary copies an OCR misread and cites it | Wrong value passes grounding | Arithmetic and image-only second read are independent of the OCR |
 | Very tall receipts become illegible at 2,576 px | Misreads / unreadable | Caught as LOW/FAILED by the checks; quality metrics recorded to spot it; tiling deferred to the cut list |
 | Small golden set | Precision estimates are coarse | Report counts; planted errors and false-flag rate add evidence |
+| Claude-drafted golden labels repeat a Claude misread and anchor the verifier | HIGH precision overstated | A person checks every value against the image and signs `verified_by`; loader rejects unverified files; disagreements noted in `notes` |
 | Tolerances too strict or too loose | False flags or missed errors | All in `config.py`; eval report shows effect; changes go through SPEC revisions |
 | Text on a receipt acting as a prompt injection | Model output manipulated | Read tool only, no other tools; schema-validated output; code judges every value |
 | Private documents processed through free tier | Privacy breach | Version 1 processes public samples only; operator responsibility stated in README (no code guard, SPEC Rev-11) |

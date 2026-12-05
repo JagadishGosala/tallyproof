@@ -1,0 +1,27 @@
+{
+  "file": "X51005444040.jpg",
+  "labelled_by": "claude-draft",
+  "verified_by": "jagadish",
+  "labelled_on": "2026-12-05",
+  "vendor": "BENS INDEPENDENT GROCER SDN. BHD",
+  "date": "2018-03-09",
+  "currency": null,
+  "subtotal": "133.70",
+  "tax": "6.06",
+  "total": "133.70",
+  "line_items": [
+    {
+      "description": "Evian Mineral Water 6x1.25L",
+      "quantity": "2",
+      "unit_price": "53.50",
+      "amount": "107.00"
+    },
+    {
+      "description": "Fresh Cut Honey Jackfruit Peeled 400g",
+      "quantity": "3",
+      "unit_price": "8.90",
+      "amount": "26.70"
+    }
+  ],
+  "notes": "Brand logo 'B.I.G.' above the legal name. Prices include GST. Subtotal = 'Total with GST @ 6% 133.70' (pre-rounding line); rounding 0.00. Tax from GST analysis (S=6% goods 100.94 tax 6.06; Z=0% 26.70). No RM/MYR printed, so currency null. Date printed 09/03/18. Cash 140.00, change 6.30."
+}

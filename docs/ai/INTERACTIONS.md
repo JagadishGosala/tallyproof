@@ -160,3 +160,64 @@ The case starts from `clean_exclusive` so that the second read also agrees on cu
 
 Counts are unchanged: 54 REQs, 54 ACs, 20 tasks.
 ````
+
+### 2026-12-05 20:22:31 · PROMPT · session b27d52ab
+
+````text
+Rename the sample input folder from samples/receipts/ to data/receipts/ everywhere (SPEC, DESIGN, TASKS, config, CLI defaults) and record it as a SPEC Revisions row.
+````
+
+### 2026-12-05 20:23:11 · REPLY · session b27d52ab
+
+````text
+I changed the folder name in SPEC and recorded it as Rev-15 in Â§13. I also updated the TRACEABILITY header and appended an AI log entry.
+
+**Where `data/receipts/` replaced `samples/receipts/` in SPEC:**
+- Â§1.1 config table: the `SAMPLES_DIR` default. I kept the constant's name and changed only its value.
+- A-01: where the sample set lives.
+- Â§9.1: the golden file's `file` field ("file name in data/receipts/").
+- AC-53: the command `uv run tallyproof run data/receipts --out out/ --offline`.
+
+**Nothing to change elsewhere in your list:**
+- DESIGN and TASKS use "samples" only as a word, never as the path.
+- `config.py` and the CLI aren't written yet, so their defaults exist only as SPEC text (Â§1.1, covered above).
+- `run` takes the input folder as a required argument, so there was no CLI default to change.
+
+**Still saying `samples/`:** these files weren't in your list, so I left them alone.
+- [CLAUDE.md:32](CLAUDE.md#L32): the run command. Future sessions follow this file, so it will contradict SPEC until it's updated.
+- [docs/PRODUCT_BRIEF.md:27](docs/PRODUCT_BRIEF.md#L27): where the sample set lives.
+- [.gitignore:21](.gitignore#L21): a "Keep:" comment only, so it has no effect.
+
+Should I update these three too?
+````
+
+### 2026-12-05 20:36:12 · PROMPT · session b27d52ab
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\eval\golden\X00016469671.json in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Make the suggested changes as well.
+In SPEC Â§9.1 add a required golden key "verified_by" (string: who checked the labels against the image; "labelled_by" may be "claude-draft"), update AC-42's golden() builder and loader cases to match, state that any other unknown key is rejected, and add a Â§13 Revisions row for it.
+````
+
+### 2026-12-05 20:37:40 · REPLY · session b27d52ab
+
+````text
+Both changes are in, and the 10 golden files in `eval/golden/` already match the new rules.
+
+**Folder path.** `samples/` is now `data/` in [CLAUDE.md:32](CLAUDE.md#L32) (the run command), [PRODUCT_BRIEF.md:27](docs/PRODUCT_BRIEF.md#L27) and the [.gitignore:21](.gitignore#L21) comment. The only `samples/` left in the docs is the history text in Rev-15. The old `samples/receipts/` folder still exists on disk next to `data/receipts/`; I didn't touch it.
+
+**Golden `verified_by` (Rev-16):**
+- **Â§9.1:** `verified_by` is a required key and must name the person who checked the labels against the image. `labelled_by` may be `claude-draft`. A file has exactly the 12 keys shown and each line item exactly its 4 keys; any other key is rejected, at the top level or inside a line item.
+- **REQ-43:** the loader also rejects an unknown key and an empty or `claude-draft` `verified_by`.
+- **AC-42:**
+  - `golden()` and `golden(labelled_by="ana")` load.
+  - Eight variants must each fail with the file and field named: `verified_by` missing, empty or `claude-draft`; `total` missing or written as a number; a non-ISO date; an unknown top-level key; an unknown line-item key.
+- **Â§11 builder:** `golden()` now defaults to `labelled_by="claude-draft"` and `verified_by="tester"`, uses a `MISSING` marker to remove a key, and has `line_item_overrides` for line-item keys.
+
+**Decisions for you:**
+- **`verified_by` can't be `claude-draft`.** You didn't ask for this; I added it so a draft can't count as its own check. Remove it if you don't want it.
+- **Conflicting text I updated.** A-11 and the TASKS labelling step said labels are never pre-filled by a model, which contradicts `claude-draft`. Both now say Claude may draft and a person verifies, and DESIGN says "person-verified" instead of "hand-labelled".
+- **New risk.** I added a DESIGN risk row: labels drafted by Claude can repeat a Claude misread and steer the person checking them. If that happens, HIGH precision would be overstated. The mitigation is that a person checks every value against the image.
+
+Counts are unchanged: 54 REQs, 54 ACs, 20 tasks. I've appended an AI log entry.
+````

@@ -107,7 +107,7 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
 - Gate: AC-42, AC-44.
 
 **Human step: golden labelling** · depends on: E1, samples present
-- Files: `eval/golden/*.json` (~10, typed by a person from the image; Claude may propose which files cover the clean layouts but does not fill values).
+- Files: `eval/golden/*.json` (~10; Claude may draft labels from the image with `labelled_by: "claude-draft"`; a person checks every value against the image and sets `verified_by`; SPEC §9.1, Rev-16). Status: 10 files present, all verified.
 
 **E2 Planted errors and naive baseline** · TF · depends on: E1
 - Files: `tallyproof/evaluation/planted.py`, `tallyproof/evaluation/baseline.py`, `tests/evaluation/test_planted.py`, `tests/evaluation/test_baseline.py`.

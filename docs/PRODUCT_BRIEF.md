@@ -24,7 +24,7 @@ We don't need a tool that is always right. We need one that **knows when it migh
 - Anyone can re-run the batch from saved model responses and get the identical spreadsheet, without accounts or keys.
 
 ## What the sample data looks like
-The sample set (`samples/receipts/`) is 45 real receipts from Malaysian retailers and restaurants, 2017–2019, priced in Malaysian Ringgit (RM/MYR). They include prices that already include 6% GST, zero-rated items mixed with taxed ones, 0% GST periods, 5-sen rounding adjustments, 10% service charges, member discounts as negative lines, weighed items with fractional quantities, a credit note, a parking ticket with no line items, and an exact duplicate.
+The sample set (`data/receipts/`) is 45 real receipts from Malaysian retailers and restaurants, 2017–2019, priced in Malaysian Ringgit (RM/MYR). They include prices that already include 6% GST, zero-rated items mixed with taxed ones, 0% GST periods, 5-sen rounding adjustments, 10% service charges, member discounts as negative lines, weighed items with fractional quantities, a credit note, a parking ticket with no line items, and an exact duplicate.
 
 ## Out of scope for the first version
 A review web UI (the CSV is the interface; a static HTML view of flagged rows is a nice-to-have), multi-page PDFs, currency conversion, accounting-system integration, and training custom models.

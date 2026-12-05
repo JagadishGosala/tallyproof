@@ -23,7 +23,7 @@ Stack: Python 3.12, uv, Pydantic v2, Pillow, numpy, RapidOCR (ONNX), google-gena
 | `CLAUDE_TIMEOUT_S` / `GEMINI_TIMEOUT_S` | 180 / 60 | REQ-11, REQ-14 |
 | `GEMINI_RETRY_MAX_WAIT_S` | 30 | REQ-15 |
 | `CACHE_DIR` | `cache/` | REQ-17 |
-| `SAMPLES_DIR` / `GOLDEN_DIR` / `SYNTHETIC_DIR` | `samples/receipts/` / `eval/golden/` / `eval/synthetic/` | REQ-42–REQ-49 |
+| `SAMPLES_DIR` / `GOLDEN_DIR` / `SYNTHETIC_DIR` | `data/receipts/` / `eval/golden/` / `eval/synthetic/` | REQ-42–REQ-49 |
 | `AMOUNT_TOLERANCE` | 0.01 | §6 arithmetic |
 | `LINE_TOLERANCE` | 0.01 | §6 `LINE_AMOUNT_MISMATCH` |
 | `ROUNDING_MAX` | 0.05 | §6 `ROUNDING_TOO_LARGE` |
@@ -54,7 +54,7 @@ Non-goals (v1): review web UI or static HTML report, paid Anthropic API backend,
 
 ## 3. Assumptions
 
-- **A-01** The sample set is 45 public receipt images from Malaysian retailers and restaurants (2017–2019, MYR) and will live at `samples/receipts/`. No automated test depends on it (Rev-11).
+- **A-01** The sample set is 45 public receipt images from Malaysian retailers and restaurants (2017–2019, MYR) and will live at `data/receipts/`. No automated test depends on it (Rev-11).
 - **A-02** Numeric dates on the samples are day-first (DD/MM/YYYY or DD/MM/YY); two-digit years mean 20YY.
 - **A-03** Amounts use `.` as decimal separator and `,` as thousands separator.
 - **A-04** One image = one document; no multi-page documents.
@@ -64,7 +64,7 @@ Non-goals (v1): review web UI or static HTML report, paid Anthropic API backend,
 - **A-08** Only public images (samples, synthetic) are processed in v1. Keeping private documents away from free-tier services is the operator's responsibility, stated in the README; there is no code guard (Rev-11).
 - **A-09** Amounts are kept with the sign as printed; credit notes are not sign-normalised.
 - **A-10** Tax rates are simplified to 0 % and 6 %. SST 10 % sales-tax receipts get a soft `TAX_RATE_IMPLAUSIBLE` (Rev-11).
-- **A-11** Golden labels are typed by a person from the image, not produced or pre-filled by a model.
+- **A-11** Golden labels may be drafted by Claude from the image (`labelled_by: "claude-draft"`), but every value is checked against the image by a person, recorded in `verified_by` (Rev-16).
 - **A-12** Parallelism 2 stays within the Claude plan's and Gemini free tier's limits for a 45-image run.
 
 ## 4. Requirements
@@ -130,7 +130,7 @@ Each requirement is one testable statement. `(review)` marks requirements verifi
 - **REQ-42** `tallyproof eval [--live] [--out OUT_DIR]` (default `out/eval`) evaluates the golden set and synthetic images and writes `report.md`; without `--live` it uses only the cache.
 
 ### Evaluation
-- **REQ-43** Golden files follow §9; the loader rejects a file with a missing key, a numeric (non-string) amount, or a non-ISO date, naming the file and field.
+- **REQ-43** Golden files follow §9; the loader rejects a file with a missing key, an unknown key, an empty or `claude-draft` `verified_by`, a numeric (non-string) amount, or a non-ISO date, naming the file and the field or key.
 - **REQ-44** A pytest regression test replays the cache for every golden receipt through the deterministic pipeline and asserts (a) HIGH precision ≥ `HIGH_MIN_PRECISION` (every HIGH golden receipt has vendor, date and total correct per §9.2) and (b) at most `MAX_CLEAN_FALSE_FLAGS` clean golden receipts are LOW or FAILED. A golden receipt is clean when its unmutated extraction has vendor, date and total correct.
 - **REQ-45** The eval report gives per-field accuracy and per-band precision, each as `k/n (p %)`, using §9.2. Field accuracy is reported, not asserted.
 - **REQ-46** `eval --live` calls the live backends for every golden and synthetic image regardless of cache, writes their records under `OUT_DIR/live-<UTC yyyymmddThhmmssZ>/cache/` and leaves `CACHE_DIR` unchanged.
@@ -327,8 +327,9 @@ Rows only for documents that are neither FAILED nor duplicates (REQ-37), so no l
 ### 9.1 `eval/golden/<file-stem>.json`
 ```json
 {
-  "file": "<file name in samples/receipts/>",
-  "labelled_by": "<initials>",
+  "file": "<file name in data/receipts/>",
+  "labelled_by": "<person> | claude-draft",
+  "verified_by": "<person>",
   "labelled_on": "YYYY-MM-DD",
   "vendor": "SANYU STATIONERY SHOP",
   "date": "2018-03-05",
@@ -342,7 +343,9 @@ Rows only for documents that are neither FAILED nor duplicates (REQ-37), so no l
   "notes": "free text"
 }
 ```
-All keys required. Amounts and quantities are strings parsed with `money.py` (or `null` when not printed); `date` is ISO or `null`; `currency` is an ISO code or `null`.
+- **Keys.** Exactly the 12 top-level keys shown, all required; each line item has exactly `description`, `quantity`, `unit_price`, `amount`. Any other (unknown) key, at top level or in a line item, is rejected.
+- **Provenance.** `labelled_by` (string): who wrote the labels; may be `claude-draft` when Claude drafted them from the image. `verified_by` (non-empty string, not `claude-draft`): the person who checked every label against the image. A file is part of the golden set only once `verified_by` is set.
+- **Values.** Amounts and quantities are strings parsed with `money.py` (or `null` when not printed); `date` is ISO or `null`; `currency` is an ISO code or `null`.
 
 ### 9.2 Scoring
 - vendor: `vendor_match`; date, currency: equal; subtotal, tax, total: equal Decimal; both empty counts as correct.
@@ -382,7 +385,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - `primary_json(case)` / `second_json(case)`: response text for parsing and cache tests.
 - `image(kind, size)`: Pillow images (`receipt`, `blank`, `noise`, `page_with_block`, `exif6`).
 - `e2e_folder(tmp)`: writes `a.png`, `b.png`, `c.png`, `dup_of_a.png` (copy of `a.png`), `corrupt.png`, `notes.txt`, `scan.pdf`, plus cache records for `a.png` and `b.png` only.
-- `golden(**overrides)`: a golden JSON file.
+- `golden(**overrides)`: a valid golden JSON file per §9.1 (default `labelled_by="claude-draft"`, `verified_by="tester"`); an override sets or adds a key, the sentinel `MISSING` removes it, and `line_item_overrides` does the same for the first line item.
 
 ### Ingest, preprocessing, OCR
 - **AC-01** (REQ-01, REQ-36) `run <e2e_folder> --offline` writes 6 rows (a, b, c, corrupt, dup_of_a, scan.pdf); `notes.txt` produces one stderr line and no row; `scan.pdf` is FAILED with "PDF files are not supported".
@@ -438,7 +441,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-41** (REQ-42, REQ-45) `tallyproof eval --out <tmp>`, with golden dir, samples dir and cache dir pointed at a builder-made mini set (3 golden files over e2e images), writes `report.md` containing per-field accuracy and per-band precision in `k/n (p %)` form, the planted table, the synthetic section and the naive-baseline line.
 
 ### Evaluation
-- **AC-42** (REQ-43) `golden()` loads; `golden(total=...)` removed, `golden(total=12.5)` (number) and `golden(date="05/03/2018")` each raise an error naming file and field.
+- **AC-42** (REQ-43) `golden()` and `golden(labelled_by="ana")` load. Each of these raises an error naming the file and the field or key: `golden(verified_by=MISSING)`, `golden(verified_by="")`, `golden(verified_by="claude-draft")`, `golden(total=MISSING)`, `golden(total=12.5)` (number), `golden(date="05/03/2018")`, `golden(reviewer="x")` (unknown top-level key), `golden(line_item_overrides={"sku": "P004"})` (unknown line-item key).
 - **AC-43** (REQ-44) `tests/test_golden_regression.py` replays `cache/` for every `eval/golden/*.json` and asserts HIGH precision = 100 % and ≤ 1 clean receipt in LOW/FAILED (needs the golden set and cache from batch E).
 - **AC-44** (REQ-45) With 3 HIGH documents of which 2 have key values right, precision is reported `2/3 (66.7 %)`.
 - **AC-45** (REQ-46) `eval --live` with fake backends writes records under `<out>/live-<ts>/cache/`, and a hash of `CACHE_DIR` taken before and after is unchanged.
@@ -451,7 +454,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-50** *(review)* (REQ-51) Code review confirms model ids, thresholds and tolerances appear only in `config.py`.
 - **AC-51** (REQ-52) `conftest.py` makes `socket.socket.connect` and spawning `claude` raise; `pytest --collect-only -q` deselects tests marked `live` by default.
 - **AC-52** *(review)* (REQ-53) The human checks README has: Install, Keys, Run, Offline replay, Evaluation, For finance reviewers, Privacy.
-- **AC-53** *(manual)* (REQ-20) After the full live sample run (task D3), `uv run tallyproof run samples/receipts --out out/ --offline` twice gives byte-identical CSVs equal to the committed `out/`.
+- **AC-53** *(manual)* (REQ-20) After the full live sample run (task D3), `uv run tallyproof run data/receipts --out out/ --offline` twice gives byte-identical CSVs equal to the committed `out/`.
 
 ### Cut-list
 - **AC-54** (REQ-54) `change_mismatch` (paid 50.00, total 12.50, change 37.00) → `CHANGE_MISMATCH`, MEDIUM.
@@ -496,3 +499,5 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-12 | 2026-12-05 | §4, §11 | REQs and ACs renumbered after removals (no code or tests referenced the old ids). | Readability | design review 2026-12-05 |
 | Rev-13 | 2026-12-05 | TASKS | Tasks merged to ≤ 4 per batch (20 tasks plus one human labelling step). | Review instruction | design review 2026-12-05 |
 | Rev-14 | 2026-12-05 | §11 AC-31 | Added builder case `ocr_unavailable_second_agrees` (OCR unavailable; second read agrees on vendor, date and total): expected band MEDIUM, codes exactly [`OCR_UNAVAILABLE`], values shown. No rule change: confirms that `NO_EVIDENCE` and `TOTAL_UNSUPPORTED` do not fire when the second read confirms the key values. | Pin the boundary of the widened `NO_EVIDENCE` rule (Rev-05) | project owner 2026-12-05 |
+| Rev-15 | 2026-12-05 | §1.1, A-01, §9.1, AC-53 | Sample input folder renamed from `samples/receipts/` to `data/receipts/`: `SAMPLES_DIR` default, assumption A-01, golden `file` field description, and the AC-53 command. Constant name `SAMPLES_DIR` unchanged; `run` has no default input folder, so no CLI default changes. | Project folder layout | project owner 2026-12-05 |
+| Rev-16 | 2026-12-05 | §9.1, A-11, REQ-43, §11 builder, AC-42 | Golden files gain required key `verified_by` (person who checked every label against the image; non-empty, not `claude-draft`); `labelled_by` may be `claude-draft`. Golden key sets are now closed: any unknown top-level or line-item key is rejected. A-11 changed from "typed by a person, not pre-filled by a model" to "may be drafted by Claude, verified by a person". `golden()` builder gains `MISSING` and `line_item_overrides`; AC-42 cases updated. The 10 existing `eval/golden/*.json` files already match. | Record who verified model-drafted labels; catch typos in key names | project owner 2026-12-05 |
