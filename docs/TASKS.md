@@ -1,6 +1,6 @@
 # TallyProof: tasks
 
-Status: draft v2 (2026-12-05, after design review; SPEC Rev-13). Behaviour: `docs/SPEC.md`. Mapping: `docs/TRACEABILITY.md`.
+Status: draft v2 (2026-12-05, after design review; SPEC Rev-39). Behaviour: `docs/SPEC.md`. Mapping: `docs/TRACEABILITY.md`.
 
 Each task lists the files it may touch. Every task may also update `docs/TRACEABILITY.md` (its REQ rows), extend `tests/builders.py` with the cases its tests need, and append one entry to `docs/ai/AI_LOG_RAW.md`. **TF** = test-first: write the tests, run them, show the failing output, implement, show the passing output. At most 4 tasks per batch.
 
@@ -66,22 +66,22 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
   3. RapidOCR install on Windows/py3.12; output format (boxes, scores); time per image; result on 3 sample receipts.
   4. Crop thresholds that work on 5 sample images (incl. a receipt centred on an A4 scan).
 - Done when: findings note written; any SPEC/config changes proposed as §13 Revisions text (not applied).
-- Gate: human review of the note.
+- Gate: human review of the note. **Passed 2026-12-05** (project owner; decisions in SPEC Rev-33–Rev-39).
 
 **C1 Ingest, preprocess, OCR** · TF · depends on: A3, C0
-- Files: `tallyproof/ingest.py`, `tallyproof/preprocess.py`, `tallyproof/ocr.py`, `tallyproof/config.py` (crop constants), `tests/test_ingest.py`, `tests/test_preprocess.py`, `tests/test_ocr.py`, `tests/builders.py`, `pyproject.toml`, `uv.lock`.
-- Done when: REQ-01–REQ-08 at module level; OCR engine injectable.
+- Files: `tallyproof/ingest.py`, `tallyproof/preprocess.py`, `tallyproof/ocr.py`, `tallyproof/config.py` (`CROP_*` constants incl. `CROP_EDGE_IGNORE_FRACTION`, `OCR_THREADS`), `tests/test_ingest.py`, `tests/test_preprocess.py`, `tests/test_ocr.py`, `tests/builders.py`, `pyproject.toml`, `uv.lock` (add `rapidocr`, `onnxruntime`).
+- Done when: REQ-01–REQ-08 at module level; crop per Rev-33; `rapidocr` with `OCR_THREADS`; OCR engine injectable and exposes its engine version (the OCR cache itself is C2).
 - Gate: AC-01 and AC-02 (ingest-level asserts), AC-03, AC-04, AC-06, AC-07 (OCR part).
 
 **C2 Cache, replay, prompts, claude-code backend** · TF · depends on: A3, C0
-- Files: `tallyproof/cache.py`, `tallyproof/extractors/__init__.py`, `tallyproof/extractors/base.py`, `tallyproof/extractors/replay.py`, `tallyproof/extractors/cached.py`, `tallyproof/extractors/claude_code.py`, `tallyproof/prompts/__init__.py`, `tallyproof/prompts/primary_v1.md`, `tallyproof/prompts/second_v1.md`, `tests/extractors/test_cache.py`, `tests/extractors/test_claude_code.py`.
-- Done when: key format, atomic write, record schema (REQ-17), cache-first wrapper, replay miss → `ExtractionError("cache_miss")`; `claude -p` backend with injectable process runner and the flags from C0.
-- Gate: AC-10, AC-12 (backend part), AC-15 (module part), AC-16 (module part), AC-19 (key part); AC-14 *(review)*.
+- Files: `tallyproof/cache.py`, `tallyproof/extractors/__init__.py`, `tallyproof/extractors/base.py`, `tallyproof/extractors/replay.py`, `tallyproof/extractors/cached.py`, `tallyproof/extractors/claude_code.py`, `tallyproof/prompts/__init__.py`, `tallyproof/prompts/primary_v1.md`, `tallyproof/prompts/second_v1.md`, `tests/extractors/test_cache.py`, `tests/extractors/test_claude_code.py`, `tests/builders.py`.
+- Done when: key format with the requested model id, atomic write, record schema incl. `served_model` (REQ-17); OCR record read/write at `<sha256>__ocr-<engine version>-<hash>.json` (Rev-39, Rev-43); cache-first wrapper; replay miss → `ExtractionError("cache_miss")`; `claude -p` backend with injectable process runner per REQ-11 (Rev-34, Rev-40–Rev-42).
+- Gate: AC-10, AC-12 (backend part), AC-15 (module part), AC-16 (module part), AC-19 (key part), AC-55 (cache-module part); AC-14 *(review)*.
 
 **C3 Gemini backend and live smoke** · TF (backend) · *live* (smoke budget: ≤ 2 `claude -p`, ≤ 2 Gemini calls) · depends on: C1, C2
-- Files: `tallyproof/extractors/gemini.py`, `tests/extractors/test_gemini.py`, `tests/live/test_live_smoke.py` (`@pytest.mark.live`), `cache/` (records for 2 sample images).
-- Done when: Gemini backend per REQ-14/15 with a fake client; live smoke produces valid primary and second-read records for two sample images, reviewed by the human.
-- Gate: AC-13, AC-08 (second-read request part); `uv run pytest -m live tests/live/test_live_smoke.py` output shown.
+- Files: `tallyproof/extractors/gemini.py`, `tallyproof/config.py` (`GEMINI_MODEL`), `tests/extractors/test_gemini.py`, `tests/live/test_live_smoke.py` (`@pytest.mark.live`), `cache/` (model and OCR records for 2 sample images).
+- Done when: Gemini backend per REQ-14/15 (Rev-35, Rev-37) with a fake client and sleeper, recording `served_model`; live smoke produces valid primary and second-read records for two sample images, reviewed by the human.
+- Gate: AC-13, AC-08 (second-read request part), AC-15 (Gemini served id); `uv run pytest -m live tests/live/test_live_smoke.py` output shown.
 
 ## Batch D: confidence, CSVs, CLI, offline end-to-end (3 tasks)
 
@@ -92,7 +92,7 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
 **D2 Pipeline, CLI `run`, offline e2e** · TF · depends on: C1–C3, D1
 - Files: `tallyproof/pipeline.py`, `tallyproof/cli.py`, `tests/test_pipeline.py`, `tests/test_cli.py`, `tests/builders.py` (`e2e_folder`).
 - Done when: full flow with fake/replay backends; worker pool; offline switch; failure isolation; duplicate handling.
-- Gate: AC-01, AC-02, AC-05, AC-07 (pipeline part), AC-08, AC-11, AC-12, AC-15, AC-16, AC-17, AC-18, AC-19, AC-31 (CSV part), AC-40; AC-14 and AC-50 *(review, whole package)*.
+- Gate: AC-01, AC-02, AC-05, AC-07 (pipeline part), AC-08, AC-11, AC-12, AC-15, AC-16, AC-17, AC-18, AC-19, AC-31 (CSV part), AC-40, AC-55 (pipeline part); AC-14 and AC-50 *(review, whole package)*.
 
 **D3 Full sample run** · not TF · *live* (budget: one `claude -p` and one Gemini call per uncached unique sample image, ≤ 45) · depends on: D2
 - Files: `cache/`, `out/receipts.csv`, `out/line_items.csv`.

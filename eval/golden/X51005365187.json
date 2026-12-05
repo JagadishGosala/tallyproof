@@ -6,7 +6,7 @@
   "vendor": "F&P PHARMACY",
   "date": "2018-03-02",
   "currency": "MYR",
-  "subtotal": "30.68",
+  "subtotal": "31.90",
   "tax": "1.22",
   "total": "31.90",
   "line_items": [
@@ -47,5 +47,5 @@
       "amount": "5.30"
     }
   ],
-  "notes": "Each item prints a barcode/code line, then the name below it. Two unit prices are printed: S/Price excl. GST (5.66, 6.00, 4.30, 3.58, 6.13, 5.00) and (GST) S/Price incl.; unit_price uses the GST-inclusive one, matching the amount (judgement call). Mixed SR 6% / ZRL 0%. Subtotal = 'Total Sales (Excluding GST) 30.68'; items sum line 31.90. Discount 0.00, rounding 0.00. Cash 50.00, change 18.10."
+  "notes": "Each item prints a barcode/code line, then the name below it. Two unit prices are printed: S/Price excl. GST (5.66, 6.00, 4.30, 3.58, 6.13, 5.00) and (GST) S/Price incl.; unit_price uses the GST-inclusive one, matching the amount (judgement call). Mixed SR 6% / ZRL 0%. Subtotal = the item sum line 31.90 (GST-inclusive, like the item amounts); 'Total Sales (Excluding GST) 30.68' is not the item sum (SPEC Rev-48). Discount 0.00, rounding 0.00. Cash 50.00, change 18.10."
 }

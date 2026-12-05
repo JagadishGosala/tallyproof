@@ -6,9 +6,9 @@
   "vendor": "SECURE PARKING CORPORATION S/B",
   "date": "2018-03-23",
   "currency": "MYR",
-  "subtotal": "0.94",
+  "subtotal": null,
   "tax": "0.06",
   "total": "1.00",
   "line_items": [],
-  "notes": "Parking ticket, no line items. Subtotal = 'Parking Fee RM 0.94' (pre-GST amount; not labelled subtotal, judgement call). Tax = 'Add GST RM 0.06'. Total = '*AMT RM 1.00'. Date printed 23.03.18 (entry/exit)."
+  "notes": "Parking ticket, no line items. Subtotal null: the parking fee ('Parking Fee RM 0.94', before GST) is the only charge and there is no sum line (SPEC Rev-48). Tax = 'Add GST RM 0.06'. Total = '*AMT RM 1.00'. Date printed 23.03.18 (entry/exit)."
 }

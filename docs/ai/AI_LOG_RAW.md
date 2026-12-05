@@ -164,3 +164,93 @@
   - AC-24 and AC-26 wording not edited.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-05 21:50 — C0 spike (claude -p, Gemini, RapidOCR, crop, schemas, hook)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Do task C0 from docs/TASKS.md within its call budget." / "5. Do `claude --json-schema` and Gemini's response schema accept the schemas from primary_schema() / second_schema() as generated" / "reload the environment variables and then resume"
+- **What you produced:** `docs/spikes/C0_findings.md` (six answers, proposed Rev-33–Rev-38, not applied); scratch scripts in `spikes/` (gitignored). Live calls: 3 `claude -p`, 5 Gemini (1 list, 4 generate incl. one 503). No package code, tests, SPEC or config changed; 446 tests before and after.
+- **Uncertainties / assumptions you made:**
+  - Loaded `GEMINI_API_KEY` from the Windows user environment inside each Gemini command; its free-tier status is not verified.
+  - 429 behaviour is from SDK source, not observed.
+  - Model, latency and thread recommendations rest on one or a few measurements on a machine in normal use.
+  - Sent public sample receipt X00016469671 to both services.
+  - Installed RapidOCR into a scratch venv, not the project.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:05 — Apply C0 decisions to docs (Rev-33–Rev-39)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Apply the C0 decisions to the docs only, then STOP (don't commit)" / "New Rev-39: OCR output is cached per image at CACHE_DIR/<sha256>__ocr-<engine version>.json" / "Mark the C0 gate as passed."
+- **What you produced:** `.gitignore` (`/spikes/`), `docs/SPEC.md` (§1.1, REQ-04/07/11/14/15/17/18/19, §8.1, AC-03/06/10/13/15/19, new AC-55, §13 Rev-33–Rev-39), `docs/DESIGN.md`, `docs/TASKS.md`, `docs/TRACEABILITY.md` (AC mapping), `docs/spikes/C0_findings.md` (note). No code or tests changed.
+- **Uncertainties / assumptions you made:**
+  - `served_model` for claude is the `modelUsage` key containing `CLAUDE_MODEL`; null if undeterminable, and the CSV then shows the requested id.
+  - Retry with no server delay waits `GEMINI_RETRY_MAX_WAIT_S`.
+  - OCR record: stores kept lines only, records `OCR_MIN_LINE_SCORE` too, is used even if recorded constants differ, caches empty results but not errors.
+  - Removing all `CLAUDE*` variables also removes ones the spike had kept (OAuth token, config dir, Git Bash path).
+  - Also edited DESIGN §3, §4, §7–§9, the D2 gate in TASKS, and TRACEABILITY, beyond the sections named.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:56 — C2 Cache, replay, prompts, claude-code backend (and Rev-40–Rev-43)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "keep CLAUDE_CODE_OAUTH_TOKEN, CLAUDE_CONFIG_DIR and CLAUDE_CODE_GIT_BASH_PATH and strip the other CLAUDE* vars. Don't cache is_error or no-structured_output replies" / "Add Revisions rows for these and continue with C2 and C3."
+- **What you produced:** `tallyproof/cache.py`, `tallyproof/extractors/{__init__,base,replay,cached,claude_code}.py`, `tallyproof/prompts/{__init__.py,primary_v1.md,second_v1.md}`, `tests/extractors/{test_cache,test_claude_code}.py`, `tests/builders.py`; `docs/SPEC.md` (Rev-40–Rev-43 and the matching REQ-11/17/18, §8.1, AC-10/15/55 wording), `docs/DESIGN.md`, `docs/TASKS.md`, `docs/TRACEABILITY.md`. Tests: 446 before; failing run: 2 collection errors; 492 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - OCR hash is 8 hex characters of the `preprocessing` dict the caller passes (C1/D2 must pass every constant that affects the lines); the hash length is a constant in `cache.py`.
+  - The backend adds the image path and OCR block around the versioned prompt; that wrapper text is not versioned.
+  - The kept-variables and flag lists are in `claude_code.py`, not `config.py`.
+  - A damaged cache record raises instead of counting as a miss.
+  - Also edited SPEC body, DESIGN and TASKS wording that contradicted the new rules, not only §13.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 21:57 — C3 Gemini backend (live smoke NOT done)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add Revisions rows for these and continue with C2 and C3."
+- **What you produced:** `tallyproof/extractors/gemini.py`, `tallyproof/config.py` (`GEMINI_MODEL`), `tests/extractors/test_gemini.py`, `docs/TRACEABILITY.md`. Tests: 492 before; failing run: collection error (no `extractors.gemini`); 515 passed after. No live calls; `tests/live/test_live_smoke.py` and `cache/` records not created.
+- **Uncertainties / assumptions you made:**
+  - The live smoke needs C1 (preprocess and OCR), which is not done, so it was left out; C3 is incomplete and its gate not met.
+  - The server retry delay is read from `google.rpc.RetryInfo` only, not a `Retry-After` header.
+  - Timeouts are recognised by the exception class name.
+  - An empty reply is cached as an invalid response (REQ-17); Rev-41 covers `claude` only.
+  - `gemini-3.5-flash-lite` has not been called with the second-read schema.
+  - The first test run used `httpx`; the SDK uses `httpx2`, and the new test file was corrected before implementing.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:04 — Pre-smoke rulings (Rev-44–Rev-47) and prompt review edits
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "(1) empty/invalid Gemini replies are not cached, same as claude" / "(3) move the claude wrapper text (image path + OCR lines framing) into primary_v1.md as a template so the prompt hash covers it" / "No live calls have used v1, so edit primary_v1.md and second_v1.md in place (no version bump)." / "Put this identical \"Field definitions\" block in BOTH prompts"
+- **What you produced:** `tallyproof/prompts/primary_v1.md`, `second_v1.md` (edited in place), `extractors/claude_code.py` (template, dropped API keys, primary only, ignore cleanup errors), `extractors/gemini.py` (invalid replies not cached), `cache.py` (`ocr_preprocessing()`); `tests/extractors/*`, `tests/builders.py`; `docs/SPEC.md` (Rev-44–Rev-47 and matching REQ/AC wording), `docs/DESIGN.md`, `docs/TRACEABILITY.md`. Tests: 515 before; failing runs 24 failed / 512 passed (rulings), then 28 failed / 514 passed (with review edits); 542 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - There was no prompt hash in the project; added a test pinning each prompt version to the sha256 of its text. The cache key is unchanged.
+  - "Invalid" Gemini reply read as not JSON or not matching `SecondRead`; a schema-invalid `claude` structured output is still cached.
+  - The `claude` backend now rejects the second role.
+  - Reworded or removed older prompt lines that conflicted with the field definitions, and grouped the prompt under headings.
+  - Changed existing tests that contradicted the rulings (empty Gemini reply cached; claude second role).
+  - No Revisions row added for the field definitions; text proposed in the reply.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:10 — Rev-48, component-row rule, schema-invalid claude output not cached (Rev-49)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Apply Rev-48 as proposed." / "An unpriced row printed directly under a priced set/bundle item is a component — skip it; any other unpriced row is a line item with amount null, not_printed." / "Schema-invalid claude output is not cached and is a primary failure, same as Gemini (Revisions row + test)."
+- **What you produced:** `tallyproof/prompts/primary_v1.md`, `second_v1.md` (sentence added in place, still v1); `extractors/claude_code.py`; `tests/extractors/test_claude_code.py`, `test_cache.py` (incl. new prompt hash pins); `docs/SPEC.md` (§5.2, §5.3, §9.1, REQ-17, AC-10, Rev-48, Rev-49), `docs/DESIGN.md`, `docs/TRACEABILITY.md`. Tests: 542 before; failing run 7 failed / 541 passed; 548 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - Edited the v1 prompts in place and updated the pinned hashes, on the earlier basis that no live call has used v1.
+  - Kept the two older sentences about unpriced rows in the primary prompt; added the new one verbatim after them. In the second prompt it has its own heading.
+  - Changed existing tests that contradicted Rev-49 (schema-invalid output cached; a clock test that used an invalid reply).
+  - No Revisions row for the component-row rule; not requested.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:14 — Vendor/subtotal definitions, golden label changes, Rev-48 amended
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "A name shown only as a logo or graphic is not the vendor name" / "subtotal: the first printed line that adds up the item amounts, with the same tax treatment as the items" / "Golden labels (re-verified by the project owner); keep labelled_by and verified_by, update notes"
+- **What you produced:** `tallyproof/prompts/primary_v1.md`, `second_v1.md` (in place, still v1); `tests/extractors/test_cache.py` (definitions block and prompt hash pins); `eval/golden/X51005365187.json` (subtotal 31.90), `X51005288570.json` (subtotal null), `X51005444040.json` (note only); `docs/SPEC.md` (§5.2 wording, Rev-48 row), `docs/TRACEABILITY.md` (header). Tests: 548 before; failing run 1 failed / 547 passed; 548 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - Rev-48 was already applied and uncommitted, so its row was amended rather than adding a new one.
+  - Golden values taken from the request; not re-checked against the images. The other 7 golden files were not checked against the new subtotal wording.
+  - No golden loader exists yet; the three files were checked to parse as JSON.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

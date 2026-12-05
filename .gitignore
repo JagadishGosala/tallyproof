@@ -9,7 +9,7 @@ build/
 dist/
 
 # Spike scratch scripts (task C0); findings go to docs/spikes/
-spikes/
+/spikes/
 
 # Secrets and local settings
 .env

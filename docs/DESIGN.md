@@ -65,7 +65,7 @@ tallyproof/
   ingest.py              list files, SHA-256, duplicate detection
   preprocess.py          orientation, crop, contrast, resize, quality metrics
   ocr.py                 RapidOCR wrapper → numbered lines
-  cache.py               cache key, record format, atomic read/write
+  cache.py               cache keys, model and OCR record formats, atomic read/write
   prompts/
     __init__.py          registry: prompt name → current version, text
     primary_v1.md
@@ -108,7 +108,7 @@ Dependency rule: `validate/`, `confidence.py`, `money.py`, `dates.py` import not
 |---|---|---|
 | ingest | `Document(path, rel_path, sha256, duplicate_of)` | sorted by relative path; first occurrence of a hash is the original |
 | preprocess | `PreparedImage(png_path, quality)` | PNG written to a per-run temp dir; deterministic bytes |
-| ocr | `OcrResult(available, lines[OcrLine(id, text, score, box)])` | only lines with score ≥ `OCR_MIN_LINE_SCORE` are numbered |
+| ocr | `OcrResult(available, lines[OcrLine(id, text, score, box)])` | only lines with score ≥ `OCR_MIN_LINE_SCORE` are numbered; cache-first per (sha256, engine version) |
 | primary | `ExtractionResponse(raw_text, …)` → `PrimaryExtraction` | every field is `Field(text, lines, null_reason)` |
 | second | `ExtractionResponse` → `SecondRead` | no lines; image only |
 | validate | `list[Finding(code, severity, field, message)]` | pure |
@@ -142,19 +142,19 @@ class ExtractionResponse:
     raw_text: str                  # model output exactly as returned
     backend: str; model: str; prompt_version: str
     created_at: str                # UTC ISO-8601, from the cache record on replay
-    request_meta: dict             # echoed from the cache record on replay (incl. OCR lines)
+    request_meta: dict             # echoed from the cache record on replay (incl. OCR lines, served_model)
 ```
 
 Backends:
 
 | Backend | Role | How | Tested with |
 |---|---|---|---|
-| `claude-code` | primary | `claude -p` subprocess; env `TALLYPROOF_EXTRACTION_SUBPROCESS=1`; `--model sonnet --tools Read --allowedTools Read --output-format json --json-schema <schema> --add-dir <tmp> --no-session-persistence --strict-mcp-config` (exact flags confirmed in spike C0) | fake process runner |
-| `gemini` | second read | `google-genai`, image + prompt, JSON response schema, temperature 0, key `GEMINI_API_KEY` | fake client |
+| `claude-code` | primary | `claude -p` subprocess: `--model sonnet --tools Read --allowedTools Read --output-format json --json-schema <schema> --add-dir <tmp> --safe-mode --no-session-persistence --strict-mcp-config`; cwd `<tmp>` (holds the image); prompt on stdin; environment without `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and `CLAUDE*` variables except `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_GIT_BASH_PATH`, plus `TALLYPROOF_EXTRACTION_SUBPROCESS=1`; result in `structured_output`; served model = `modelUsage` entry with most output tokens; `is_error` / no `structured_output` not cached | fake process runner |
+| `gemini` | second read | `google-genai`, `GEMINI_MODEL`, image + prompt, `response_json_schema`, temperature 0, client timeout `GEMINI_TIMEOUT_S` (in ms), key `GEMINI_API_KEY`; one retry on 429 / 503; served model from `model_version` | fake client and sleeper |
 | `replay` | any | reads the cache only; miss → `ExtractionError("cache_miss")` | real fixture cache |
 | `anthropic` | primary (production path) | deferred to the cut list (SPEC Rev-01); the interface leaves room for it | — |
 
-`extractors/cached.py` wraps a live backend: look up the cache key → hit returns the record (no call); miss → call → write record atomically → return. `--offline` swaps every live backend for `replay`. Parsing the raw text is done outside the extractor (`parsing.py`), so a cached response that fails schema validation reproduces the same FAILED row offline.
+`extractors/cached.py` wraps a live backend: look up the cache key → hit returns the record (no call); miss → call → write record atomically → return. `--offline` swaps every live backend for `replay`. A live backend checks its reply against the schema (`parsing.py`) and raises on an empty or invalid one, so only valid responses are cached.
 
 ## 6. Prompts
 
@@ -164,15 +164,16 @@ The primary prompt instructs the model to: transcribe exactly what is printed; c
 
 ## 7. Caching and reproducibility
 
-- Key: `cache/<sha256>__<prompt-version>__<backend>-<model>.json` (e.g. `…__primary-v1__claude-code-sonnet.json`). The hash is of the original file bytes, so renaming or moving an image does not cause a re-read.
-- A record is written for every **completed** response, including ones that later fail schema validation. Transport errors and timeouts are not cached, so the next live run retries them. To force a re-read, the engineer deletes the record by hand.
-- The primary record stores the request metadata: preprocess version, quality metrics, and the exact numbered OCR lines sent. Grounding always uses those stored lines, never a fresh OCR run, so citations stay valid across machines and RapidOCR versions. A cached primary means OCR is not re-run at all.
+- Key: `cache/<sha256>__<prompt-version>__<backend>-<model>.json` (e.g. `…__primary-v1__claude-code-sonnet.json`), with the **requested** model id; the served id is stored in `request_meta.served_model` and shown in the CSV source columns. The hash is of the original file bytes, so renaming or moving an image does not cause a re-read.
+- OCR has its own record, `cache/<sha256>__ocr-<engine version>-<hash>.json` (lines with scores and boxes, engine version, preprocessing constants). The hash covers those constants, so changing one gives a new key.
+- A record is written only for a **valid** response. Transport errors, timeouts, error replies and empty or schema-invalid replies are not cached, so the next live run retries them. To force a re-read, the engineer deletes the record by hand.
+- The primary record stores the request metadata: preprocess version, quality metrics, and the exact numbered OCR lines sent. Grounding always uses those stored lines, never a fresh OCR run or the OCR record, so citations stay valid across machines and RapidOCR versions. A cached primary means OCR is not re-run at all.
 - `--offline` uses only `replay`; no subprocess and no network. Every CSV value, finding and band derives from cached records plus pure code; the only clock input (the "date in future" reference date) is the primary record's `created_at`. CSVs contain no run timestamps. Result: identical bytes across runs when the cache covers every document.
 - Records hold no keys, headers or environment values. The cache is committed because it only ever contains responses for public sample and synthetic images.
 
 ## 8. Concurrency and usage limits
 
-A thread pool of `PARALLELISM = 2` workers processes documents; each worker runs one document's primary call then its second read, so at most two `claude -p` and two Gemini calls are in flight. Duplicates are resolved before any call. No automatic retry of `claude -p` (usage is limited; a failure becomes a FAILED row and the next run retries it). Gemini rate limits (HTTP 429) get one retry after the server-suggested delay (capped by `GEMINI_RETRY_MAX_WAIT_S`), then the second read is marked unavailable. Expected live usage: one `claude -p` call per unique sample image (45 minus duplicates), about ten more for `eval --live`, three in spike C0.
+A thread pool of `PARALLELISM = 2` workers processes documents; each worker runs one document's primary call then its second read, so at most two `claude -p` and two Gemini calls are in flight. Duplicates are resolved before any call. No automatic retry of `claude -p` (usage is limited; a failure becomes a FAILED row and the next run retries it). Gemini HTTP 429 and 503 get one retry after min(server retry delay, `GEMINI_RETRY_MAX_WAIT_S`), then the second read is marked unavailable. OCR uses `OCR_THREADS` threads per engine. Expected live usage: one `claude -p` call per unique sample image (45 minus duplicates), about ten more for `eval --live`, three in spike C0.
 
 ## 9. Failure handling
 
@@ -181,12 +182,12 @@ A thread pool of `PARALLELISM = 2` workers processes documents; each worker runs
 | File can't be decoded as an image | no model call | FAILED · `EXTRACTION_FAILED` |
 | `.pdf` in input folder | no model call | FAILED · `EXTRACTION_FAILED` ("PDF not supported") |
 | OCR raises or finds no line ≥ min score | continue, no citations required | `OCR_UNAVAILABLE` (soft; caps at MEDIUM) |
-| `claude -p` non-zero exit, timeout | not cached | FAILED · `EXTRACTION_FAILED` |
-| Primary output not JSON / fails schema | cached | FAILED · `EXTRACTION_FAILED` |
+| `claude -p` non-zero exit, timeout, `is_error`, no `structured_output` | transport errors and timeouts not cached | FAILED · `EXTRACTION_FAILED` |
+| Primary output not JSON / fails schema | not cached | FAILED · `EXTRACTION_FAILED` |
 | Primary: vendor, date and total all null | — | FAILED · `UNREADABLE` |
 | No key value grounded in OCR or confirmed by the second read (also when OCR and/or the second read are unavailable) | values withheld | FAILED · `NO_EVIDENCE` |
 | Exact duplicate of an earlier file | no model call; no line-item rows | LOW · `DUPLICATE` (FAILED if the original is) |
-| Gemini key missing / error / 429 twice / invalid | continue | `SECOND_READ_UNAVAILABLE` (soft) |
+| Gemini key missing / error / 429 or 503 twice / invalid | continue | `SECOND_READ_UNAVAILABLE` (soft) |
 | Offline cache miss (primary) | — | FAILED · `EXTRACTION_FAILED` ("no cached response") |
 | Unexpected exception in one document | logged with traceback to stderr | FAILED · `EXTRACTION_FAILED`; the run continues |
 | Input folder missing, output not writable | run aborts | exit code 1 |

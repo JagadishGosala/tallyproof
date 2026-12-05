@@ -78,8 +78,11 @@ clean_exclusive's: 3.00 + 8.79 = 11.79; 11.79 + 0.71 = 12.50.
   duplicate / duplicate_unreadable    same bytes as a.png
 """
 
+import json
+import subprocess
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 from typing import NamedTuple
 
 from tallyproof.models import (
@@ -683,3 +686,65 @@ def primary_json(evidence: Evidence) -> str:
 def second_json(evidence: Evidence) -> str:
     """The second-read response text for a case."""
     return evidence.second.model_dump_json()
+
+
+# --- Extractors and cache (batch C) ---
+SHA256 = "ab" * 32
+
+# A helper model the CLI runs itself, and the model that did the transcription.
+CLAUDE_USAGE = {
+    "claude-haiku-4-5-20251001": {"inputTokens": 1430, "outputTokens": 11},
+    "claude-sonnet-5": {"inputTokens": 4, "outputTokens": 1676},
+}
+
+
+def claude_envelope(structured: object = None, **overrides) -> str:
+    """`claude -p --output-format json` stdout; `structured=None` leaves out structured_output."""
+    envelope = {"type": "result", "subtype": "success", "is_error": False, "modelUsage": CLAUDE_USAGE}
+    if structured is not None:
+        envelope["structured_output"] = structured
+        envelope["result"] = json.dumps(structured)
+    envelope.update(overrides)
+    return json.dumps(envelope)
+
+
+class FakeRunner:
+    """Stands in for subprocess.run: records each call and what the working directory held."""
+
+    def __init__(self, stdout: str = "", returncode: int = 0, error: Exception | None = None):
+        self.stdout, self.returncode, self.error = stdout, returncode, error
+        self.calls: list[dict] = []
+
+    def __call__(self, argv, **kwargs):
+        files = {f.name: f.read_bytes() for f in Path(kwargs["cwd"]).iterdir()}
+        self.calls.append({"argv": argv, "files": files, **kwargs})
+        if self.error:
+            raise self.error
+        return subprocess.CompletedProcess(argv, self.returncode, stdout=self.stdout, stderr="")
+
+
+def image_file(folder: Path) -> Path:
+    """A stand-in preprocessed PNG; the extractors only pass its bytes on."""
+    path = Path(folder) / "prepared.png"
+    path.write_bytes(b"\x89PNG fake image bytes")
+    return path
+
+
+def extraction_request(folder: Path, role: str = "primary", layout: str | None = "clean_exclusive", **updates):
+    """An ExtractionRequest for a clean layout; `layout=None` means OCR is unavailable."""
+    from tallyproof import prompts
+    from tallyproof.extractors.base import ExtractionRequest
+    from tallyproof.models import primary_schema, second_schema
+
+    values = {
+        "sha256": SHA256,
+        "role": role,
+        "prompt_version": f"{role}-v1",
+        "prompt_text": updates["prompt_text"] if "prompt_text" in updates else prompts.text(role),
+        "image_path": image_file(folder),
+        "ocr_lines": from_lines(LAYOUTS[layout]).ocr_lines if role == "primary" and layout else None,
+        "output_schema": primary_schema() if role == "primary" else second_schema(),
+        "request_meta": {"preprocess_version": "p1", "quality": {"contrast": 41.5}},
+    }
+    values.update(updates)
+    return ExtractionRequest(**values)
