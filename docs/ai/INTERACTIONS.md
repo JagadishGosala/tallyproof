@@ -2097,3 +2097,27 @@ The same receipt also missed P6 on the live reads (8 of 9). P6 has no target, an
 
 **Ready to commit:** `docs/SPEC.md`, `docs/TRACEABILITY.md`, `docs/ai/AI_LOG_RAW.md`, `docs/eval/report.md`, `docs/eval/live_check.md`, `tests/test_golden_regression.py` and the 4 new files in `cache/`. `docs/ai/INTERACTIONS.md` also shows as modified; I didn't edit it.
 ````
+
+### 2026-12-06 00:24:42 · PROMPT · session 4a8033d0
+
+````text
+Add the P6 live result (8/9, X51005365187 missed) to live_check.md the same way. STOP.
+````
+
+### 2026-12-06 00:25:16 · REPLY · session 4a8033d0
+
+````text
+I added P6 to [live_check.md](docs/eval/live_check.md) in the same form as P3; the numbers match yours.
+
+> ## Planted error P6: same digit of the total changed in both reads
+> P6 has no target: it is reported, not asserted.
+>
+> | Reads | Detected / applicable | Not detected |
+> |---|---|---|
+> | Committed cache | 10/10 | none |
+> | Live run | 8/9 | X51005365187.jpg (stays MEDIUM) |
+
+The full suite gives `1068 passed, 1 deselected`. I made no model calls and committed nothing.
+
+**To commit:** `docs/eval/live_check.md` and `docs/ai/AI_LOG_RAW.md`. `docs/ai/INTERACTIONS.md` also shows as modified; I didn't edit it.
+````

@@ -41,6 +41,15 @@ The target is detection on 100% of the receipts it applies to. The regression te
 | Committed cache | 7/7 | none |
 | Live run | 5/6 | X51005365187.jpg (stays MEDIUM) |
 
+## Planted error P6: same digit of the total changed in both reads
+
+P6 has no target: it is reported, not asserted.
+
+| Reads | Detected / applicable | Not detected |
+|---|---|---|
+| Committed cache | 10/10 | none |
+| Live run | 8/9 | X51005365187.jpg (stays MEDIUM) |
+
 ## Synthetic images
 
 | Image | Live run | Committed cache |

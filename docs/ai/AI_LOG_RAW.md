@@ -514,3 +514,12 @@
   - Put the Rev-72 sentence in REQ-46; the §1.1 table is unchanged because no constant is involved.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-06 00:25 — P6 live result in live_check.md
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add the P6 live result (8/9, X51005365187 missed) to live_check.md the same way. STOP."
+- **What you produced:** `docs/eval/live_check.md` (P6 section: committed cache and live counts). No code changes, no model calls. Tests: 1068 passed before and after.
+- **Uncertainties / assumptions you made:**
+  - Showed the committed-cache count next to the live one, as for P3.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
