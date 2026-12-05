@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:55:19+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\"vendor\": {\"text\": \"UNIHAKKA INTERNATIONAL SDN BHD\", \"null_reason\": null}, \"date\": {\"text\": \"20 Mar 2018\", \"null_reason\": null}, \"subtotal\": {\"text\": \"6.23\", \"null_reason\": null}, \"tax\": {\"text\": \"0.37\", \"null_reason\": null}, \"total\": {\"text\": \"6.60\", \"null_reason\": null}, \"currency\": {\"text\": \"$\", \"null_reason\": null}}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 863,
+   "content_width": 499,
+   "contrast": 39.0,
+   "sharpness": 8206.6
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "4a51892a2676a8f92648e1341e7122c3126692c1b03715788912151bb83ce76b"
+}

@@ -1,0 +1,2 @@
+# The published CSVs are compared byte for byte (SPEC AC-53): keep their CRLF endings as written.
+results/*.csv -text

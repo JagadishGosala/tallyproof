@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:18:10+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"PETRON BKT LANJAN SB\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"01/02/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  },\n  \"tax\": {\n    \"text\": \"0.28\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"4.90\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1194,
+   "content_width": 597,
+   "contrast": 40.2,
+   "sharpness": 1161.3
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "3d9e9d374035a6cd743493538531419f49a8d2a0fa971799f174d504b9ee491f"
+}

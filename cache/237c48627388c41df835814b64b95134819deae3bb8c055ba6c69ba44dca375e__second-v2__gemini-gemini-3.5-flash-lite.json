@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:18:50+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"SIN LIANHAP SDN BHD\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"05/02/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"7.30\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"0.41\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"7.30\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1769,
+   "content_width": 593,
+   "contrast": 50.6,
+   "sharpness": 475.5
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "237c48627388c41df835814b64b95134819deae3bb8c055ba6c69ba44dca375e"
+}

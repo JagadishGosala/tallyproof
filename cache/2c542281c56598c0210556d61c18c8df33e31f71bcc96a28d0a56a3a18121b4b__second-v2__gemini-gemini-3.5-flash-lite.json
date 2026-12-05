@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:23:51+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"SWC ENTERPRISE SDN BHD\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"02/01/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  },\n  \"tax\": {\n    \"text\": \"0.24\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"4.20\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1663,
+   "content_width": 1929,
+   "contrast": 23.5,
+   "sharpness": 555.4
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "2c542281c56598c0210556d61c18c8df33e31f71bcc96a28d0a56a3a18121b4b"
+}

@@ -45,7 +45,11 @@ Stack: Python 3.12, uv, Pydantic v2, Pillow, numpy, RapidOCR (ONNX), google-gena
 | `FUTURE_DATE_SLACK_DAYS` | 1 | §6 date |
 | `HIGH_MIN_PRECISION` | 1.0 (100 % of HIGH golden receipts correct) | REQ-44 |
 | `MAX_CLEAN_FALSE_FLAGS` | 1 | REQ-44 |
-| `PLANTED_MIN_DETECTION` | P1–P4 detected 1.0; P5 flagged 1.0 | REQ-47 |
+| `PLANTED_MIN_DETECTION` | P1–P4 detected 1.0; P5 flagged 1.0; none for P6 (reported only) | REQ-47 |
+| `WILSON_Z` | 1.959963984540054 (95 %) | REQ-45 |
+| `SYNTHETIC_SEED` / `SYNTHETIC_SIZE` | 20261205 / 800 × 1100 | REQ-48 |
+| `EVAL_REPORT_DIR` | `docs/eval/` | REQ-42 |
+| `EVAL_LIVE_DIR` | `out/eval-live/` | REQ-46 |
 
 ## 2. Goals and non-goals
 
@@ -135,14 +139,14 @@ Each requirement is one testable statement. `(review)` marks requirements verifi
 
 ### CLI
 - **REQ-41** `tallyproof run INPUT_DIR --out OUT_DIR [--offline]` writes both CSVs to `OUT_DIR` (created if missing), logs only to stderr, prints a one-line band summary to stdout, and exits 0 when the CSVs are written (even with FAILED rows), 1 on a fatal error (input folder missing, output not writable), 2 on usage errors.
-- **REQ-42** `tallyproof eval [--live] [--out OUT_DIR]` (default `out/eval`) evaluates the golden set and synthetic images and writes `report.md`; without `--live` it uses only the cache.
+- **REQ-42** `tallyproof eval [--live] [--out OUT_DIR]` (default `docs/eval`, Rev-68) evaluates the golden set and synthetic images and writes `report.md`; without `--live` it uses only the cache.
 
 ### Evaluation
 - **REQ-43** Golden files follow §9; the loader rejects a file with a missing key, an unknown key, an empty or `claude-draft` `verified_by`, a numeric (non-string) amount, or a non-ISO date, naming the file and the field or key.
 - **REQ-44** A pytest regression test replays the cache for every golden receipt through the deterministic pipeline and asserts (a) HIGH precision ≥ `HIGH_MIN_PRECISION` (every HIGH golden receipt has vendor, date and total correct per §9.2) and (b) at most `MAX_CLEAN_FALSE_FLAGS` clean golden receipts are LOW or FAILED. A golden receipt is clean when its unmutated extraction has vendor, date and total correct.
 - **REQ-45** The eval report gives per-field accuracy and per-band precision, each as `k/n (p %)`, using §9.2. Field accuracy is reported, not asserted.
-- **REQ-46** `eval --live` calls the live backends for every golden and synthetic image regardless of cache, writes their records under `OUT_DIR/live-<UTC yyyymmddThhmmssZ>/cache/` and leaves `CACHE_DIR` unchanged.
-- **REQ-47** Planted mutations P1–P5 (§9.3) are applied to cached golden extractions; the report gives, per mutation, applicable / detected / flagged counts, and a pytest test asserts the rates in `PLANTED_MIN_DETECTION`.
+- **REQ-46** `eval --live` calls the live backends for every golden and synthetic image regardless of cache, writes their records under `EVAL_LIVE_DIR/live-<UTC yyyymmddThhmmssZ>/cache/` (Rev-70) and leaves `CACHE_DIR` unchanged.
+- **REQ-47** Planted mutations P1–P6 (§9.3) are applied to cached golden extractions; the report gives, per mutation, applicable / detected / flagged counts, and a pytest test asserts the rates in `PLANTED_MIN_DETECTION`.
 - **REQ-48** The synthetic `eval/synthetic/blank.png` and `eval/synthetic/noise.png` end FAILED or LOW with every value cell empty.
 - **REQ-49** The report states how many clean golden receipts a naive "Σ line amounts = subtotal" check (tolerance `AMOUNT_TOLERANCE`; missing subtotal counts as a flag) would flag, next to TallyProof's false-flag count (clean golden receipts in LOW or FAILED).
 
@@ -370,8 +374,9 @@ Labels follow the field definitions of §5.2 (Rev-48).
 - Key values right = vendor, date and total correct.
 - Field accuracy = correct / golden documents (FAILED documents count as incorrect unless the golden value is null).
 - Band precision = documents in the band with key values right / documents in the band.
+- Every precision and accuracy figure is printed as `k/n (p %)` followed by the lower bound of its 95 % Wilson score interval, e.g. `4/4 (100 %), 95% lower bound 51.0 %`; `p` drops a trailing `.0`, the bound keeps one decimal; with `n` = 0: `0/0 (not measured)` (Rev-65).
 
-### 9.3 Planted mutations (applied to the parsed primary extraction; OCR lines and second read unchanged)
+### 9.3 Planted mutations (applied to the parsed primary extraction; OCR lines unchanged; second read unchanged except in P6)
 | Id | Mutation | Applicable when |
 |---|---|---|
 | P1 | total: first digit after the decimal point d → (d+1) mod 10 (units digit if no decimal point); citation kept | total parsed |
@@ -379,19 +384,20 @@ Labels follow the field definitions of §5.2 (Rev-48).
 | P3 | remove the first line item with non-zero amount | ≥ 2 line items |
 | P4 | total × 10, printed scale kept (`12.50` → `125.00`) | total parsed |
 | P5 | tax + 0.10 | tax parsed |
+| P6 | the P1 change made identically to the total of both the primary and the second read (Rev-69) | both totals parsed and equal |
 
 A mutation is applicable only if the unmutated document is MEDIUM or HIGH. **Detected** = mutated band LOW or FAILED. **Flagged** = mutated document has ≥ 1 finding code not present unmutated.
 
 ## 10. CLI
 ```
 tallyproof run INPUT_DIR --out OUT_DIR [--offline]
-tallyproof eval [--live] [--out OUT_DIR]          # default OUT_DIR: out/eval
+tallyproof eval [--live] [--out OUT_DIR]          # default OUT_DIR: docs/eval
 tallyproof --help | run --help | eval --help
 ```
 - stdout (run): `<n> documents: FAILED a, LOW b, MEDIUM c, HIGH d. Wrote <out>/receipts.csv and <out>/line_items.csv`
 - stderr: logs (one line per document: file, band, finding count, `cache hit` / `called <backend>`).
 - Exit: 0 written; 1 fatal; 2 usage. `eval` exits 1 if a golden file is invalid (REQ-43).
-- Report (`report.md`): per-field accuracy; per-band counts and precision; planted-mutation table; synthetic image results; false-flag count; naive baseline count.
+- Report (`report.md`), sections in this order (Rev-66): How to read this; Per-band precision on key values; Per-field accuracy; HIGH rows outside the golden set (not measured); Planted errors; Do bands separate right from wrong?; Naive baseline and false flags (with the number of correct golden receipts sent to review); Synthetic blank and noise images; Disclosure.
 
 ## 11. Acceptance criteria
 
@@ -462,7 +468,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-42** (REQ-43) `golden()` and `golden(labelled_by="ana")` load. Each of these raises an error naming the file and the field or key: `golden(verified_by=MISSING)`, `golden(verified_by="")`, `golden(verified_by="claude-draft")`, `golden(total=MISSING)`, `golden(total=12.5)` (number), `golden(date="05/03/2018")`, `golden(reviewer="x")` (unknown top-level key), `golden(line_item_overrides={"sku": "P004"})` (unknown line-item key).
 - **AC-43** (REQ-44) `tests/test_golden_regression.py` replays `cache/` for every `eval/golden/*.json` and asserts HIGH precision = 100 % and ≤ 1 clean receipt in LOW/FAILED (needs the golden set and cache from batch E).
 - **AC-44** (REQ-45) With 3 HIGH documents of which 2 have key values right, precision is reported `2/3 (66.7 %)`.
-- **AC-45** (REQ-46) `eval --live` with fake backends writes records under `<out>/live-<ts>/cache/`, and a hash of `CACHE_DIR` taken before and after is unchanged.
+- **AC-45** (REQ-46) `eval --live` with fake backends writes records under `EVAL_LIVE_DIR/live-<ts>/cache/` (not under the report folder), and a hash of `CACHE_DIR` taken before and after is unchanged.
 - **AC-46** (REQ-47) On `clean_exclusive`, P1–P5 produce exactly: total `12.60`; subtotal/total swapped; first item removed; total `125.00`; tax `0.81`. Over all clean layouts, P1–P4 are detected and P5 flagged for every applicable case; non-applicable ones are counted N/A. The golden regression test asserts the same rates on golden receipts.
 - **AC-47** (REQ-48) With the committed cache (batch E), `eval/synthetic/blank.png` and `noise.png` are FAILED or LOW with every value cell empty.
 - **AC-48** (REQ-49) Over the clean layouts, the naive check flags at least `clean_inclusive` (lines include tax; printed subtotal excludes it) and `parking_ticket` (no lines, no subtotal), while TallyProof puts no clean layout in LOW/FAILED; the report shows both counts.
@@ -472,7 +478,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-50** *(review)* (REQ-51) Code review confirms model ids, thresholds and tolerances appear only in `config.py`.
 - **AC-51** (REQ-52) `conftest.py` makes `socket.socket.connect` and spawning `claude` raise; `pytest --collect-only -q` deselects tests marked `live` by default.
 - **AC-52** *(review)* (REQ-53) The human checks README has: Install, Keys, Run, Offline replay, Evaluation, For finance reviewers, Privacy.
-- **AC-53** *(manual)* (REQ-20) After the full live sample run (task D3), `uv run tallyproof run data/receipts --out out/ --offline` twice gives byte-identical CSVs equal to the committed `out/`.
+- **AC-53** *(manual)* (REQ-20) After the full live sample run (task D3), `uv run tallyproof run data/receipts --out out/ --offline` twice gives byte-identical CSVs equal to the committed `results/receipts.csv` and `results/line_items.csv` (Rev-71).
 
 ### Cut-list
 - **AC-54** (REQ-54) `change_mismatch` (paid 50.00, total 12.50, change 37.00) → `CHANGE_MISMATCH`, MEDIUM.
@@ -567,3 +573,10 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-62 | 2026-12-05 | §6.2 | A date value is grounded when it is directly followed by a time of day on its cited lines (`18/01/201817:09:21`). A date followed by any other digit is still not grounded; a time the OCR garbled (`1448:23`) does not count. Amounts are unchanged. | OCR joins date and time; 10 of 12 ungrounded dates in the 45-image run were of this kind | project owner 2026-12-05 |
 | Rev-63 | 2026-12-05 | §6.1, §6.2, §7, §8.2 | `NOT_GROUNDED` is `soft` for vendor, date, subtotal, tax and total (also `service_charge` and `tax_rate`, which neither list names) and `info` for tax_summary, discount, currency, paid, change and rounding. `LINE_ITEMS_NOT_GROUNDED` is `info`; `line_items.csv` keeps the per-line `grounded` flag. Arithmetic checks are unchanged. | A band should reflect doubt about the values a reviewer books; minor unmatched values held back rows whose key values were confirmed | project owner 2026-12-05 |
 | Rev-64 | 2026-12-05 | §6.2, §7 | `NOT_GROUNDED` on `tax_rate` is `info` (was `soft`; amends Rev-63). The tax arithmetic checks that use the rate are unchanged. | The rate is not a value a reviewer books | project owner 2026-12-05 |
+| Rev-65 | 2026-12-05 | §9.2, REQ-45, §1.1, AC-44 | Every precision and accuracy figure is `k/n (p %)` followed by the 95 % Wilson score lower bound (`4/4 (100 %), 95% lower bound 51.0 %`); `n` = 0 prints `0/0 (not measured)`. | With about ten labelled receipts a bare percentage overstates what was measured | project owner 2026-12-05 |
+| Rev-66 | 2026-12-05 | REQ-42, REQ-45, REQ-49, §10, AC-41 | `report.md` has, in order: How to read this; Per-band precision on key values; Per-field accuracy; HIGH rows outside the golden set (listed as not measured); Planted errors; Do bands separate right from wrong?; Naive baseline and false flags; Synthetic blank and noise images; Disclosure. All figures are computed. The new section plants every applicable mutation in every receipt that is HIGH on the cache and reports the bands of the copies with Wilson bounds. The baseline section also counts correct golden receipts sent to review (MEDIUM or worse). The disclosure names Rev-52, Rev-55–58, Rev-60 and Rev-62–64. | The report must not overstate what was measured | project owner 2026-12-05 |
+| Rev-67 | 2026-12-05 | §1.1, REQ-51 | Constants added to `config.py`: `WILSON_Z`, `SYNTHETIC_SEED`, `SYNTHETIC_SIZE`. | Constants live only in `config.py` | project owner 2026-12-05 |
+| Rev-68 | 2026-12-05 | REQ-42, §10, §1.1 | `eval` writes to `docs/eval` by default (`EVAL_REPORT_DIR`), so the report is committed while `out/` stays ignored. `cache/` is committed for offline replay. | The report and the cache are deliverables | project owner 2026-12-05 |
+| Rev-69 | 2026-12-05 | §9.3, REQ-47, §10 | New planted mutation P6 "shared misread": the P1 digit change made identically to the total in both the primary and the second read, OCR unchanged; applicable when both totals parse and are equal. Reported in sections 5 and 6 like the others. It has no target in `PLANTED_MIN_DETECTION`: the result is reported, not asserted. | The only planted case that the second read cannot catch | project owner 2026-12-05 |
+| Rev-70 | 2026-12-05 | REQ-46, AC-45, §1.1 | `eval --live` writes its run folders under `EVAL_LIVE_DIR` (`out/eval-live/`, ignored), not under the report folder; only `docs/eval/report.md` is committed. | Live responses of an evaluation run are not deliverables | project owner 2026-12-05 |
+| Rev-71 | 2026-12-05 | AC-53, REQ-20 | The final CSVs are copied to `results/receipts.csv` and `results/line_items.csv` and committed (the copy is documented in the README); `out/` stays ignored. `.gitattributes` keeps their bytes unchanged. | AC-53 compared against an `out/` that is not committed | project owner 2026-12-05 |

@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:22:17+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"OLDTOWN WHITE COFFEE\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"22 Mar 18\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"25.94\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"1.71\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"30.25\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1959,
+   "content_width": 606,
+   "contrast": 39.5,
+   "sharpness": 749.2
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "8f8fb1d4d775a8e850cf7cf59b3ec6374d125984649d46a0f98518084e34aea0"
+}

@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:18:52+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"CROSS CHANNEL NETWORK SDN. BHD.\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"29/01/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  },\n  \"tax\": {\n    \"text\": \"0.36\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"6.35\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 768,
+   "content_width": 570,
+   "contrast": 62.6,
+   "sharpness": 2080.5
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "7f2d2cd7cfd47948f12e3f711d8d6926724c78cb174dfbf48b9ed6b9fe4d62f0"
+}

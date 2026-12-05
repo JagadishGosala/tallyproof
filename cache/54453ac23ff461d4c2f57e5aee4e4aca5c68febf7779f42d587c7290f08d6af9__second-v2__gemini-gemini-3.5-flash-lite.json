@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:55:39+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"POPULAR BOOK CO. (M) SDN BHD\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"20/08/17\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"5.60\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"0.29\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"5.05\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 2753,
+   "content_width": 936,
+   "contrast": 49.5,
+   "sharpness": 525.4
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "54453ac23ff461d4c2f57e5aee4e4aca5c68febf7779f42d587c7290f08d6af9"
+}

@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:55:25+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"99 SPEED MART S/B\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"10-03-18\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": null,\n    \"null_reason\": \"not_printed\"\n  },\n  \"tax\": {\n    \"text\": \".30\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"5.35\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1220,
+   "content_width": 727,
+   "contrast": 24.1,
+   "sharpness": 185.7
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "7f3ac2fc812e33fb1baeeddace02601613321364a168515f2bb8cf768796dc96"
+}

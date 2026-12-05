@@ -418,3 +418,64 @@
   - `out/*.csv` was not regenerated.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-05 23:38 — E1 Golden loader, scoring, figures, synthetic images (Rev-65)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Every precision and accuracy figure is printed as \"k/n (p %)\" followed by its 95% Wilson lower bound" / "blank.png and noise.png are generated once with a fixed seed and committed."
+- **What you produced:** `tallyproof/evaluation/golden.py` (loader, scoring), `report.py` (figures), `synthetic.py`; `eval/synthetic/blank.png`, `noise.png` (not committed); `config.py` (`WILSON_Z`, `SYNTHETIC_SEED`, `SYNTHETIC_SIZE`); `tests/evaluation/test_golden.py`, `tests/builders.py` (`golden`, `golden_for`); `docs/SPEC.md` (§1.1, §9.2, Rev-65), `docs/TRACEABILITY.md`. Tests: 960 before; failing run: collection error in `test_golden.py`; 1009 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - `config.py` is not in E1's file list; constants went there per REQ-51.
+  - Regenerated `noise.png` as single-channel (882 KB instead of 2.2 MB) before any commit.
+  - Description matching compares upper-cased, space-collapsed text.
+  - Currency with a null golden value is left out of the count.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:39 — E2 Planted errors and naive baseline
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "E2: planted mutations P1–P5 (§9.3) and the naive baseline (REQ-49), as specified."
+- **What you produced:** `tallyproof/evaluation/planted.py`, `baseline.py`; `tests/evaluation/test_planted.py`, `test_baseline.py`; `docs/TRACEABILITY.md`. Tests: 1009 before; failing run: 2 collection errors; 1036 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - P1 and P4 edit the printed text; P4 drops any marker or comma and keeps the number of decimals.
+  - The naive check ignores unreadable line amounts and counts an unreadable subtotal as missing.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:41 — E3 `eval` command and report
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "`tallyproof eval` writes out/eval/report.md with these sections, in order" / "All numbers are computed, none typed in. --live follows REQ-46 (fake backends in tests)."
+- **What you produced:** `tallyproof/evaluation/report.py` (evaluate, render), `cli.py` (`eval`); `tests/evaluation/test_eval_cli.py`; `docs/TRACEABILITY.md`; `out/eval/report.md` from an offline run on the real cache (identical on a second run; `cache/` unchanged). Tests: 1036 before; failing run 12 failed / 1036 passed; 1048 passed after. No live calls; `eval --live` was only run with fake backends in tests.
+- **Uncertainties / assumptions you made:**
+  - "Clean" golden receipts are judged from the extraction, even if the band is FAILED.
+  - In `--live`, HIGH rows outside the golden set still come from the committed cache.
+  - The synthetic images have no cache records yet, so they are reported as not measured.
+  - Added one line on the Wilson bound and one on the data source to section 1.
+  - Disclosure text is as given; other rule changes made after the same inspection are not named in it.
+  - No Revisions row for the report layout; text proposed in the reply.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:47 — Report fixes (Rev-66–Rev-68): disclosure, review count, band separation, docs/eval, cache tracking
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Report fixes, test-first, then STOP" / "for every receipt that is HIGH on the real cache, apply each key-value mutation" / "remove /cache/ from .gitignore" / "write the eval report to docs/eval/report.md instead of out/"
+- **What you produced:** `tallyproof/evaluation/report.py`, `planted.py`, `config.py`, `cli.py`; `tests/evaluation/test_eval_cli.py`, `test_planted.py`; `docs/SPEC.md` (REQ-42, §1.1, §10, Rev-66–Rev-68), `docs/TASKS.md`, `docs/TRACEABILITY.md`, `docs/eval/report.md`; `.gitignore` (comment only); removed the `/cache/` line from the local `.git/info/exclude`. Tests: 1048 before; failing run: `test_planted.py` import error and 11 failed / 6 passed in `test_eval_cli.py`; 1054 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - `/cache/` was not in `.gitignore`; it was in `.git/info/exclude`. An earlier reply of mine said `.gitignore`.
+  - Added Rev-68 for the new default output folder, beyond the two rows requested.
+  - `eval --live` run folders now land under `docs/eval/` and are not ignored.
+  - Corrected a new test that read a comment in `.gitignore` as a rule.
+  - `out/eval/report.md` from the previous run was left in place.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:56 — P6 shared misread, live run folder, published CSVs (Rev-69–Rev-71)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add P6 \"shared misread\": change one digit of the total identically in BOTH primary and second read (OCR unchanged)." / "eval --live writes run folders under out/eval-live/" / "the final CSVs are copied to results/receipts.csv and results/line_items.csv"
+- **What you produced:** `tallyproof/evaluation/planted.py`, `report.py`, `config.py`; `tests/evaluation/test_planted.py`, `test_eval_cli.py`; `.gitattributes` (new), `README.md` (publishing section); `results/receipts.csv`, `line_items.csv` (offline run, second run identical); `docs/eval/report.md`; `docs/SPEC.md` (REQ-46/47, §1.1, §9.3, AC-45, AC-53, Rev-69–Rev-71), `docs/TASKS.md`, `docs/DESIGN.md`, `docs/TRACEABILITY.md`. Tests: 1054 before; failing run: `test_planted.py` import error, `test_eval_cli.py` 2 failed and 16 errors; 1064 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - Documented the copy in the README instead of adding `--publish`.
+  - P6 applies only where the two totals parse and are equal.
+  - Added `.gitattributes` because `core.autocrlf` is on; not requested.
+  - P6 has no target rate. Updated the test that listed five mutations and the rate test that looped over all of them.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

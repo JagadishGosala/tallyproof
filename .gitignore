@@ -21,6 +21,7 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Keep: cache/ (model responses for offline replay), out/ (sample outputs), data/, docs/ai/, transcripts/
+# Keep (committed): cache/ (model responses for offline replay), docs/eval/, data/, docs/ai/, transcripts/
+# Run outputs are not committed.
 
 /out/

@@ -37,6 +37,8 @@ CACHE_DIR = PROJECT_ROOT / "cache"
 SAMPLES_DIR = PROJECT_ROOT / "data" / "receipts"
 GOLDEN_DIR = PROJECT_ROOT / "eval" / "golden"
 SYNTHETIC_DIR = PROJECT_ROOT / "eval" / "synthetic"
+EVAL_REPORT_DIR = PROJECT_ROOT / "docs" / "eval"  # committed; out/ is ignored (Rev-68)
+EVAL_LIVE_DIR = PROJECT_ROOT / "out" / "eval-live"  # `eval --live` run folders; ignored (Rev-70)
 
 # --- Arithmetic and plausibility tolerances (SPEC §6) ---
 AMOUNT_TOLERANCE = Decimal("0.01")
@@ -69,6 +71,11 @@ QUANTITY_UNITS = frozenset(
 LITRE_UNITS = frozenset({"L", "ML"})
 DATE_ORDER = "DMY"
 FUTURE_DATE_SLACK_DAYS = 1
+
+# --- Evaluation figures and synthetic images (REQ-45, REQ-48) ---
+WILSON_Z = 1.959963984540054  # two-sided 95 %
+SYNTHETIC_SEED = 20261205
+SYNTHETIC_SIZE = (800, 1100)  # width, height of blank.png and noise.png
 
 # --- Evaluation targets (REQ-44, REQ-47) ---
 HIGH_MIN_PRECISION = 1.0

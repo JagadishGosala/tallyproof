@@ -1593,3 +1593,321 @@ An ungrounded `tax_rate` is now `info` (Rev-64). The full suite passes: **960 pa
 
 `service_charge` is now the only field in neither of your lists that stays `soft`.
 ````
+
+### 2026-12-05 23:35:49 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Do E1, E2 and E3 from docs/TASKS.md in order, test-first.
+E1:
+- The golden loader follows Â§9.1/REQ-43.
+- Scoring follows Â§9.2.
+- blank.png and noise.png are generated once with a fixed seed and committed.
+- Every precision and accuracy figure is printed as "k/n (p %)" followed by its 95% Wilson lower bound, e.g. "4/4 (100 %), 95% lower bound 51.0 %". Test that exact string for 4/4 and 2/3. Add a Revisions row for the Wilson bound.
+E2: planted mutations P1â€“P5 (Â§9.3) and the naive baseline (REQ-49), as specified.
+E3: `tallyproof eval` writes out/eval/report.md with these sections, in order:
+1. "How to read this": the golden set is 10 receipts, and HIGH covers vendor, date and total only, not line items.
+2. Per-band precision on key values (vendor, date and total all right). Every band shows its n. State plainly: "HIGH is measured on n = <k> golden receipts; treat it as an early signal, not a rate."
+3. Per-field accuracy with n.
+4. HIGH rows outside the golden set, listed by file as "not measured".
+5. Planted errors: applicable, detected and flagged per mutation.
+6. The naive baseline vs TallyProof false flags.
+7. Synthetic blank/noise results.
+8. Disclosure: "The grounding rules were changed (Rev-62, Rev-63) after inspecting results on these same 45 images, including the 10 golden receipts. These figures are not a blind test; a fresh labelled set is needed for an unbiased estimate."
+All numbers are computed, none typed in. --live follows REQ-46 (fake backends in tests).
+Update TRACEABILITY and the AI log per task. Don't commit. STOP after E3 and show report.md from an offline run on the real cache.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:42:31 · REPLY · session 4a8033d0
+
+````text
+E1, E2 and E3 are done and the full suite passes: **1048 passed, 1 deselected** (960 before). I made no live calls and committed nothing, so `eval/synthetic/blank.png` and `noise.png` are generated but still need your commit. I've stopped.
+
+| Task | Failing run before the code | Suite after |
+|---|---|---|
+| E1 | collection error in `test_golden.py` | 1009 passed |
+| E2 | 2 collection errors | 1036 passed |
+| E3 | `12 failed, 1036 passed` | 1048 passed |
+
+## `out/eval/report.md` (offline, real cache)
+
+Two runs gave identical files, and `cache/` was unchanged.
+
+```markdown
+# TallyProof evaluation report
+
+## 1. How to read this
+
+- The golden set is 10 receipts, and HIGH covers vendor, date and total only, not line items.
+- Figures come from cached model responses; no model was called.
+- "95% lower bound" is the lower end of the Wilson interval: with this few receipts, the true rate may be that low.
+
+## 2. Per-band precision on key values
+
+A receipt counts as right only if vendor, date and total are all right.
+
+| Band | Golden receipts (n) | Key values right |
+|---|---|---|
+| HIGH | 4 | 4/4 (100 %), 95% lower bound 51.0 % |
+| MEDIUM | 6 | 6/6 (100 %), 95% lower bound 61.0 % |
+| LOW | 0 | 0/0 (not measured) |
+| FAILED | 0 | 0/0 (not measured) |
+
+HIGH is measured on n = 4 golden receipts; treat it as an early signal, not a rate.
+
+## 3. Per-field accuracy
+
+n is the number of golden receipts compared. Currency is compared only where the label has one. A FAILED receipt counts as wrong unless the label is empty.
+
+| Field | n | Right |
+|---|---|---|
+| vendor | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| date | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| currency | 7 | 7/7 (100 %), 95% lower bound 64.6 % |
+| subtotal | 10 | 7/10 (70 %), 95% lower bound 39.7 % |
+| tax | 10 | 9/10 (90 %), 95% lower bound 59.6 % |
+| total | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| line_items | 10 | 8/10 (80 %), 95% lower bound 49.0 % |
+
+## 4. HIGH rows outside the golden set
+
+11 HIGH rows have no golden label, so nothing here says whether they are right.
+
+- X51005230605.jpg: not measured
+- X51005230616.jpg: not measured
+- X51005361912.jpg: not measured
+- X51005433548.jpg: not measured
+- X51005442322.jpg: not measured
+- X51005442334.jpg: not measured
+- X51005444044.jpg: not measured
+- X51005444046.jpg: not measured
+- X51005447842.jpg: not measured
+- X51005447859.jpg: not measured
+- X51005568866.jpg: not measured
+
+## 5. Planted errors
+
+Each error is planted in a golden receipt's extraction; OCR lines and second read are unchanged. It applies only to receipts that are MEDIUM or HIGH beforehand. Detected: the band becomes LOW or FAILED. Flagged: a finding appears that was not there before.
+
+| Mutation | What changes | Applicable | Detected | Flagged | Not applicable |
+|---|---|---|---|---|---|
+| P1 | one digit of the total changed | 10 | 10 | 10 | 0 |
+| P2 | subtotal and total swapped | 3 | 3 | 3 | 7 |
+| P3 | a line item removed | 7 | 7 | 7 | 3 |
+| P4 | total multiplied by 10 | 10 | 10 | 10 | 0 |
+| P5 | tax raised by 0.10 | 8 | 7 | 8 | 2 |
+
+## 6. Naive baseline and false flags
+
+- Clean golden receipts (vendor, date and total read correctly): 10 of 10.
+- The naive check (line amounts = subtotal) would flag 6 of 10.
+- TallyProof puts 0 of 10 in LOW or FAILED (false flags).
+
+## 7. Synthetic blank and noise images
+
+- blank.png: not measured (no cached response)
+- noise.png: not measured (no cached response)
+
+## 8. Disclosure
+
+The grounding rules were changed (Rev-62, Rev-63) after inspecting results on these same 45 images, including the 10 golden receipts. These figures are not a blind test; a fresh labelled set is needed for an unbiased estimate.
+```
+
+## Fix before anyone relies on this report
+- **The disclosure understates the changes.** Rules in Rev-52, Rev-55 to 58, Rev-60 and Rev-64 also changed after inspecting these results. I kept your wording. I suggest: *"Parsing and grounding rules were changed (Rev-52, Rev-55â€“58, Rev-60, Rev-62â€“64) afte
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````
+
+### 2026-12-05 23:45:05 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Report fixes, test-first, then STOP:
+1. Disclosure wording: "Parsing and grounding rules were changed (Rev-52, Rev-55â€“58, Rev-60, Rev-62â€“64) after inspecting results on these same 45 images, including the 10 golden receipts. These figures are not a blind test; a fresh labelled set is needed for an unbiased estimate."
+2. Section 6: also report how many correct golden receipts TallyProof sends to review (MEDIUM or worse), next to the naive baseline's flags.
+3. New section after Planted errors, "Do bands separate right from wrong?": for every receipt that is HIGH on the real cache, apply each key-value mutation (P1â€“P5 where applicable) and report how many mutated copies stay HIGH vs drop to MEDIUM/LOW/FAILED, with Wilson bounds. Also state plainly that the golden set has no wrong key values, so it cannot by itself show HIGH is more reliable than MEDIUM.
+4. Apply Rev-66 (plus the new section) and a Revisions row for the config constants.
+5. Commit plumbing: remove /cache/ from .gitignore (the cache is part of the repo for offline replay); write the eval report to docs/eval/report.md instead of out/, so out/ stays ignored.
+Show the new report.md.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:50:23 · PROMPT · session 4a8033d0
+
+````text
+continue
+````
+
+### 2026-12-05 23:51:12 · REPLY · session 4a8033d0
+
+````text
+All five report fixes are in and the full suite passes: **1054 passed, 1 deselected** (1048 before). I made no live calls, committed nothing, and I've stopped.
+
+**Before the code:** `test_planted.py` failed to import, and `test_eval_cli.py` gave `11 failed, 6 passed`.
+
+## `docs/eval/report.md`
+
+Two runs gave identical files, and `cache/` was unchanged.
+
+```markdown
+# TallyProof evaluation report
+
+## 1. How to read this
+
+- The golden set is 10 receipts, and HIGH covers vendor, date and total only, not line items.
+- Figures come from cached model responses; no model was called.
+- "95% lower bound" is the lower end of the Wilson interval: with this few receipts, the true rate may be that low.
+
+## 2. Per-band precision on key values
+
+A receipt counts as right only if vendor, date and total are all right.
+
+| Band | Golden receipts (n) | Key values right |
+|---|---|---|
+| HIGH | 4 | 4/4 (100 %), 95% lower bound 51.0 % |
+| MEDIUM | 6 | 6/6 (100 %), 95% lower bound 61.0 % |
+| LOW | 0 | 0/0 (not measured) |
+| FAILED | 0 | 0/0 (not measured) |
+
+HIGH is measured on n = 4 golden receipts; treat it as an early signal, not a rate.
+
+## 3. Per-field accuracy
+
+n is the number of golden receipts compared. Currency is compared only where the label has one. A FAILED receipt counts as wrong unless the label is empty.
+
+| Field | n | Right |
+|---|---|---|
+| vendor | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| date | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| currency | 7 | 7/7 (100 %), 95% lower bound 64.6 % |
+| subtotal | 10 | 7/10 (70 %), 95% lower bound 39.7 % |
+| tax | 10 | 9/10 (90 %), 95% lower bound 59.6 % |
+| total | 10 | 10/10 (100 %), 95% lower bound 72.2 % |
+| line_items | 10 | 8/10 (80 %), 95% lower bound 49.0 % |
+
+## 4. HIGH rows outside the golden set
+
+11 HIGH rows have no golden label, so nothing here says whether they are right.
+
+- X51005230605.jpg: not measured
+- X51005230616.jpg: not measured
+- X51005361912.jpg: not measured
+- X51005433548.jpg: not measured
+- X51005442322.jpg: not measured
+- X51005442334.jpg: not measured
+- X51005444044.jpg: not measured
+- X51005444046.jpg: not measured
+- X51005447842.jpg: not measured
+- X51005447859.jpg: not measured
+- X51005568866.jpg: not measured
+
+## 5. Planted errors
+
+Each error is planted in a golden receipt's extraction; OCR lines and second read are unchanged. It applies only to receipts that are MEDIUM or HIGH beforehand. Detected: the band becomes LOW or FAILED. Flagged: a finding appears that was not there before.
+
+| Mutation | What changes | Applicable | Detected | Flagged | Not applicable |
+|---|---|---|---|---|---|
+| P1 | one digit of the total changed | 10 | 10 | 10 | 0 |
+| P2 | subtotal and total swapped | 3 | 3 | 3 | 7 |
+| P3 | a line item removed | 7 | 7 | 7 | 3 |
+| P4 | total multiplied by 10 | 10 | 10 | 10 | 0 |
+| P5 | tax raised by 0.10 | 8 | 7 | 8 | 2 |
+
+## 6. Do bands separate right from wrong?
+
+15 receipts are HIGH on the cache. Each error of section 5 that applies is planted in each of them, and the band of the changed copy is counted.
+
+| Mutation | Changes the total | Applicable | Stay HIGH | To MEDIUM | To LOW | To FAILED | Dropped from HIGH |
+|---|---|---|---|---|---|---|---|
+| P1 | yes | 15 | 0 | 0 | 15 | 0 | 15/15 (100 %), 95% lower bound 79.6 % |
+| P2 | yes | 4 | 0 | 0 | 4 | 0 | 4/4 (100 %), 95% lower bound 51.0 % |
+| P3 | no | 10 | 0 | 0 | 10 | 0 | 10/10 (100 %), 95% lower bound 72.2 % |
+| P4 | yes | 15 | 0 | 0 | 15 | 0 | 15/15 (100 %), 95% lower bound 79.6 % |
+| P5 | no | 12 | 0 | 1 | 11 | 0 | 12/12 (100 %), 95% lower bound 75.8 % |
+
+- Mutations that change the total (P1, P2, P4): 34/34 (100 %), 95% lower bound 89.8 % dropped from HIGH.
+- Mutations that leave the total as it was (P3, P5): 22/22 (100 %), 95% lower bound 85.1 % dropped from HIGH. HIGH does not claim that line items are right.
+- The golden set has no wrong key values, so it cannot by itself show HIGH is more reliable than MEDIUM.
+
+What this does not show:
+
+- No planted error changes the vendor o
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````
+
+### 2026-12-05 23:53:37 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Before commit, test-first:
+1. Add P6 "shared misread": change one digit of the total identically in BOTH primary and second read (OCR unchanged). Report it in sections 5 and 6 like the others. This is the case only grounding/arithmetic can catch; don't change rules if results are weak, just report them.
+2. eval --live writes run folders under out/eval-live/ (ignored); only docs/eval/report.md is committed.
+3. AC-53 revision: the final CSVs are copied to results/receipts.csv and results/line_items.csv (committed); out/ stays ignored. Add a `--publish` step or document the copy in README.
+Revisions rows, full pytest, show the new sections 5â€“6. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:56:43 · REPLY · session 4a8033d0
+
+````text
+All three changes are in and the full suite passes: **1064 passed, 1 deselected** (1054 before). I made no live calls, committed nothing, and I've stopped.
+
+**Before the code:** `test_planted.py` failed to import, and `test_eval_cli.py` had 2 failures and 16 errors.
+
+## Sections 5 and 6 of `docs/eval/report.md`
+
+```markdown
+## 5. Planted errors
+
+Each error is planted in a golden receipt's extraction; the OCR lines are unchanged. P1â€“P5 change the primary read only. P6 changes the second read in the same way, as if both had misread the same digit. An error applies only to receipts that are MEDIUM or HIGH beforehand. Detected: the band becomes LOW or FAILED. Flagged: a finding appears that was not there before.
+
+| Mutation | What changes | Applicable | Detected | Flagged | Not applicable |
+|---|---|---|---|---|---|
+| P1 | one digit of the total changed | 10 | 10 | 10 | 0 |
+| P2 | subtotal and total swapped | 3 | 3 | 3 | 7 |
+| P3 | a line item removed | 7 | 7 | 7 | 3 |
+| P4 | total multiplied by 10 | 10 | 10 | 10 | 0 |
+| P5 | tax raised by 0.10 | 8 | 7 | 8 | 2 |
+| P6 | same digit of the total changed in both reads | 10 | 10 | 10 | 0 |
+
+## 6. Do bands separate right from wrong?
+
+15 receipts are HIGH on the cache. Each error of section 5 that applies is planted in each of them, and the band of the changed copy is counted.
+
+| Mutation | Changes the total | Applicable | Stay HIGH | To MEDIUM | To LOW | To FAILED | Dropped from HIGH |
+|---|---|---|---|---|---|---|---|
+| P1 | yes | 15 | 0 | 0 | 15 | 0 | 15/15 (100 %), 95% lower bound 79.6 % |
+| P2 | yes | 4 | 0 | 0 | 4 | 0 | 4/4 (100 %), 95% lower bound 51.0 % |
+| P3 | no | 10 | 0 | 0 | 10 | 0 | 10/10 (100 %), 95% lower bound 72.2 % |
+| P4 | yes | 15 | 0 | 0 | 15 | 0 | 15/15 (100 %), 95% lower bound 79.6 % |
+| P5 | no | 12 | 0 | 1 | 11 | 0 | 12/12 (100 %), 95% lower bound 75.8 % |
+| P6 | yes | 15 | 0 | 0 | 15 | 0 | 15/15 (100 %), 95% lower bound 79.6 % |
+
+- Total changed in the primary read only (P1, P2, P4): 34/34 (100 %), 95% lower bound 89.8 % dropped from HIGH.
+- Same wrong total in both reads (P6): 15/15 (100 %), 95% lower bound 79.6 % dropped from HIGH; 0 stay HIGH. Only grounding and arithmetic can catch this.
+- Mutations that leave the total as it was (P3, P5): 22/22 (100 %), 95% lower bound 85.1 % dropped from HIGH. HIGH does not claim that line items are right.
+- The golden set has no wrong key values, so it cannot by itself show HIGH is more reliable than MEDIUM.
+
+What this does not show:
+
+- No planted error changes the vendor or date.
+- In P1, P2, P4 the second read is left unchanged, so the new total disagrees with it by construction.
+- P6 is one shared error only: one digit of the total, with the OCR still right. A misread that the OCR makes too is not simulated.
+- 11 of these 15 receipts have no golden label, so their original values are assumed, not checked.
+```
+
+## What P6's result rests on
+On all 15 HIGH rows, both checks caught it: the total was no longer on its cited OCR line, and the sums no longer added up. It was the arithmetic that made them LOW.
+
+- **Receipts with nothing to add up:** one with only a total, such as a parking ticket, would drop to MEDIUM, not LOW. A test shows this. None of your 15 HIGH rows is like that.
+- **Not covered:** P6 assumes the OCR read the digit correctly. If the OCR misread it the same way, grounding would pass and only the arithmetic would be left.
+
+## Publishing
+- **Live runs:** `eval --live` now writes to `out/eval-live/`, which is ignored (Rev-70).
+- **Final CSVs:** `results/receipts.csv` and `line_items.csv` were written from an offline run on all 45, and a second run matched them byte for byte. The copy step is documented in [README.md](README.md); I didn't add `--publish` (Rev-71).
+- **`.gitattributes` (not requested):** it stops git rewriting line endings in those two CSVs.
+
+**Ready to commit:** the changed files plus `cache/`, `results/`, `docs/eval/`, `eval/synthetic/`, `.gitattributes` and the new evaluation modules and 
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````

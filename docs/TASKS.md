@@ -95,7 +95,7 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
 - Gate: AC-01, AC-02, AC-05, AC-07 (pipeline part), AC-08, AC-11, AC-12, AC-15, AC-16, AC-17, AC-18, AC-19, AC-31 (CSV part), AC-40, AC-55 (pipeline part); AC-14 and AC-50 *(review, whole package)*.
 
 **D3 Full sample run** · not TF · *live* (budget: one `claude -p` and one Gemini call per uncached unique sample image, ≤ 45) · depends on: D2
-- Files: `cache/`, `out/receipts.csv`, `out/line_items.csv`.
+- Files: `cache/`, `results/receipts.csv`, `results/line_items.csv`, `README.md` (publishing step), `.gitattributes`.
 - Done when: live run completes; then two `--offline` runs give byte-identical CSVs equal to the live output; band counts reported.
 - Gate: AC-53 *(manual)*.
 
@@ -118,7 +118,7 @@ Each task lists the files it may touch. Every task may also update `docs/TRACEAB
 - Gate: AC-41, AC-45.
 
 **E4 Live eval and golden regression test** · TF (regression test) · *live* (budget: ≤ 2 `claude -p` to cache the synthetic images via `run`, plus ≤ 12 for `eval --live`) · depends on: human labelling step, E3, D3
-- Files: `cache/` (synthetic records), `out/eval/**`, `tests/test_golden_regression.py`.
+- Files: `cache/` (synthetic records), `docs/eval/**`, `tests/test_golden_regression.py`.
 - Done when: `tallyproof run eval/synthetic --out out/synthetic` (live, once) and `tallyproof eval --live` complete; report reviewed by the human; regression test passes offline.
 - Gate: AC-43, AC-46 (golden part), AC-47.
 

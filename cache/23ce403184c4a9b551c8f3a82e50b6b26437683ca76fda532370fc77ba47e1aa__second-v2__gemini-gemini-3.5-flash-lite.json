@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:22:41+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"UROKO JAPANESE CUISINE SDN BHD\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"20/03/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"46.00\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"3.00\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"53.00\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"SR\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 1032,
+   "content_width": 567,
+   "contrast": 36.4,
+   "sharpness": 1301.3
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "23ce403184c4a9b551c8f3a82e50b6b26437683ca76fda532370fc77ba47e1aa"
+}

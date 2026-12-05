@@ -1020,3 +1020,72 @@ def e2e_answers(folder: Path) -> dict:
 def e2e_ocr_items(layout: str = "clean_exclusive") -> list:
     """The printed lines of a layout as an OCR engine reports them."""
     return [ocr_item(text, 20 * number, score=0.95) for number, (text, _) in enumerate(LAYOUTS[layout], 1)]
+
+
+# --- Golden files (batch E; SPEC §9.1) ---
+MISSING = object()
+
+
+def _override(target: dict, overrides: dict) -> None:
+    for key, value in overrides.items():
+        if value is MISSING:
+            target.pop(key, None)
+        else:
+            target[key] = value
+
+
+def golden(*, line_item_overrides: dict | None = None, **overrides) -> str:
+    """A valid golden JSON file; an override sets or adds a key, MISSING removes it."""
+    data = {
+        "file": "a.png",
+        "labelled_by": "claude-draft",
+        "verified_by": "tester",
+        "labelled_on": "2026-12-05",
+        "vendor": "SANYU STATIONERY SHOP",
+        "date": "2018-03-05",
+        "currency": "MYR",
+        "subtotal": "11.79",
+        "tax": "0.71",
+        "total": "12.50",
+        "line_items": [
+            {"description": "PEN BLUE", "quantity": "2", "unit_price": "1.50", "amount": "3.00"},
+            {"description": "FILE A4", "quantity": "1", "unit_price": "8.79", "amount": "8.79"},
+        ],
+        "notes": "",
+    }
+    _override(data, overrides)
+    if line_item_overrides:
+        _override(data["line_items"][0], line_item_overrides)
+    return json.dumps(data)
+
+
+def golden_for(layout: str, file: str, **overrides) -> str:
+    """The golden file that matches what a clean layout prints."""
+    from tallyproof.dates import parse_date
+    from tallyproof.money import format_amount, parse_amount, parse_quantity
+
+    primary = case(layout).primary
+
+    def money(field, parser=parse_amount):
+        return None if field.text is None else format_amount(parser(field.text))
+
+    values = {
+        "file": file,
+        "vendor": primary.vendor.text,
+        "date": parse_date(primary.date.text).value.isoformat(),
+        "currency": "MYR" if primary.currency.text else None,
+        "subtotal": money(primary.subtotal),
+        "tax": money(primary.tax),
+        "total": money(primary.total),
+        "line_items": [
+            {
+                "description": row.description.text,
+                "quantity": money(row.quantity, parse_quantity),
+                "unit_price": money(row.unit_price),
+                "amount": money(row.amount),
+            }
+            for row in primary.line_items
+        ],
+    }
+    values.update(overrides)
+    return golden(**values)

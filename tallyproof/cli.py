@@ -1,8 +1,8 @@
 """Command-line entry point `tallyproof` (SPEC §10).
 
-`run` writes both CSVs: stdout gets the one summary line, everything else goes to stderr. Exit
-codes: 0 written, 1 fatal, 2 usage (argparse). `eval` is implemented in task E3; until then it
-reports that and exits 1.
+`run` writes both CSVs and `eval` writes report.md: stdout gets one line, everything else goes
+to stderr. Exit codes: 0 written, 1 fatal (for `eval` also an invalid golden file), 2 usage
+(argparse).
 """
 
 import argparse
@@ -30,7 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ev = sub.add_parser("eval", help="evaluate against the golden set and synthetic images")
     ev.add_argument("--live", action="store_true", help="re-read golden images with the live models")
-    ev.add_argument("--out", type=Path, default=Path("out") / "eval", metavar="OUT_DIR", help="report folder (default: out/eval)")
+    ev.add_argument("--out", type=Path, metavar="OUT_DIR", help="report folder (default: docs/eval)")
     return parser
 
 
@@ -63,11 +63,26 @@ def _run(input_dir: Path, out_dir: Path, offline: bool) -> int:
     return 0
 
 
+def _eval(out_dir: Path | None, live: bool) -> int:
+    from tallyproof import config
+    from tallyproof.evaluation.golden import GoldenError
+    from tallyproof.evaluation.report import evaluate
+
+    out_dir = config.EVAL_REPORT_DIR if out_dir is None else out_dir
+    try:
+        report = evaluate(out_dir, live=live)
+    except GoldenError as exc:
+        log.error("error: invalid golden file: %s", exc)
+        return 1
+    except OSError as exc:  # missing sample folder, unwritable output
+        log.error("error: evaluation failed (%s: %s)", type(exc).__name__, exc)
+        return 1
+    print(f"Wrote {report.as_posix()}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    if args.command == "eval":
-        print("tallyproof eval: not implemented yet (task E3)", file=sys.stderr)
-        return 1
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(logging.Formatter("%(message)s"))
     previous = (log.level, log.propagate)
@@ -75,6 +90,8 @@ def main(argv: list[str] | None = None) -> int:
     log.setLevel(logging.INFO)
     log.propagate = False
     try:
+        if args.command == "eval":
+            return _eval(args.out, args.live)
         return _run(args.input_dir, args.out, args.offline)
     finally:
         log.removeHandler(handler)

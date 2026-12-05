@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:25:52+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"YHM Aeon Tebrau City\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"11/03/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"49.70\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"2.80\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"49.70\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"MYR\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 957,
+   "content_width": 359,
+   "contrast": 53.7,
+   "sharpness": 18996.2
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "4dcd77e390ff90bf9992f5ca4fce6c9a40172b2ddcdef1e61bb1bd5f4eb18a44"
+}

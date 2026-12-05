@@ -1,0 +1,20 @@
+{
+ "backend": "gemini",
+ "created_at": "2026-12-05T17:17:17+00:00",
+ "format": 1,
+ "model": "gemini-3.5-flash-lite",
+ "prompt_version": "second-v2",
+ "raw_text": "{\n  \"vendor\": {\n    \"text\": \"PERNIAGAAN ZHENG HUI\",\n    \"null_reason\": null\n  },\n  \"date\": {\n    \"text\": \"09/02/2018\",\n    \"null_reason\": null\n  },\n  \"subtotal\": {\n    \"text\": \"411.50\",\n    \"null_reason\": null\n  },\n  \"tax\": {\n    \"text\": \"24.69\",\n    \"null_reason\": null\n  },\n  \"total\": {\n    \"text\": \"436.20\",\n    \"null_reason\": null\n  },\n  \"currency\": {\n    \"text\": \"RM\",\n    \"null_reason\": null\n  }\n}",
+ "request_meta": {
+  "preprocess_version": "pp1",
+  "quality": {
+   "content_height": 979,
+   "content_width": 373,
+   "contrast": 65.7,
+   "sharpness": 31273.9
+  },
+  "served_model": "gemini-3.5-flash-lite"
+ },
+ "role": "second",
+ "sha256": "9f17b0634272f91e8fced6ecabd5e1d2edfd69880870d2832bf2ebbf4d30b64f"
+}
