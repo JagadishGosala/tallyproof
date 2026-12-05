@@ -139,13 +139,13 @@ Each requirement is one testable statement. `(review)` marks requirements verifi
 
 ### CLI
 - **REQ-41** `tallyproof run INPUT_DIR --out OUT_DIR [--offline]` writes both CSVs to `OUT_DIR` (created if missing), logs only to stderr, prints a one-line band summary to stdout, and exits 0 when the CSVs are written (even with FAILED rows), 1 on a fatal error (input folder missing, output not writable), 2 on usage errors.
-- **REQ-42** `tallyproof eval [--live] [--out OUT_DIR]` (default `docs/eval`, Rev-68) evaluates the golden set and synthetic images and writes `report.md`; without `--live` it uses only the cache.
+- **REQ-42** `tallyproof eval [--out OUT_DIR | --live]` evaluates the golden set and synthetic images and writes `report.md`. Without `--live` it uses only the cache and writes to `OUT_DIR` (default `docs/eval`, Rev-68). With `--live` it writes into the run folder of REQ-46, takes no `--out` and never writes to `docs/eval/` (Rev-74).
 
 ### Evaluation
 - **REQ-43** Golden files follow §9; the loader rejects a file with a missing key, an unknown key, an empty or `claude-draft` `verified_by`, a numeric (non-string) amount, or a non-ISO date, naming the file and the field or key.
 - **REQ-44** A pytest regression test replays the cache for every golden receipt through the deterministic pipeline and asserts (a) HIGH precision ≥ `HIGH_MIN_PRECISION` (every HIGH golden receipt has vendor, date and total correct per §9.2) and (b) at most `MAX_CLEAN_FALSE_FLAGS` clean golden receipts are LOW or FAILED. A golden receipt is clean when its unmutated extraction has vendor, date and total correct.
 - **REQ-45** The eval report gives per-field accuracy and per-band precision, each as `k/n (p %)`, using §9.2. Field accuracy is reported, not asserted.
-- **REQ-46** `eval --live` calls the live backends for every golden and synthetic image regardless of cache, writes their records under `EVAL_LIVE_DIR/live-<UTC yyyymmddThhmmssZ>/cache/` (Rev-70) and leaves `CACHE_DIR` unchanged. `docs/eval/live_check.md`, a short dated comparison of one live run with the committed cache, is also committed; it is not reproducible from the repository, and `eval` does not write it (Rev-72).
+- **REQ-46** `eval --live` calls the live backends for every golden and synthetic image regardless of cache, writes their records under `EVAL_LIVE_DIR/live-<UTC yyyymmddThhmmssZ>/cache/` (Rev-70), writes that run's `report.md` into `EVAL_LIVE_DIR/live-<UTC yyyymmddThhmmssZ>/` (Rev-74) and leaves `CACHE_DIR` unchanged. `docs/eval/live_check.md`, a short dated comparison of one live run with the committed cache, is also committed; it is not reproducible from the repository, and `eval` does not write it (Rev-72).
 - **REQ-47** Planted mutations P1–P6 (§9.3) are applied to cached golden extractions; the report gives, per mutation, applicable / detected / flagged counts, and a pytest test asserts the rates in `PLANTED_MIN_DETECTION`.
 - **REQ-48** The synthetic `eval/synthetic/blank.png` and `eval/synthetic/noise.png` end FAILED or LOW with every value cell empty.
 - **REQ-49** The report states how many clean golden receipts a naive "Σ line amounts = subtotal" check (tolerance `AMOUNT_TOLERANCE`; missing subtotal counts as a flag) would flag, next to TallyProof's false-flag count (clean golden receipts in LOW or FAILED).
@@ -295,48 +295,51 @@ Grounding gates the band by what a reviewer books (Rev-63): an ungrounded vendor
 ### 8.1 `receipts.csv`
 | # | Column | Content |
 |---|---|---|
-| 1 | `band` | `FAILED` / `LOW` / `MEDIUM` / `HIGH` |
-| 2 | `review_reasons` | REQ-40; empty when no findings |
-| 3 | `file` | path relative to the input folder, `/` separators |
-| 4 | `vendor` | printed text, whitespace collapsed |
-| 5 | `date` | ISO date |
-| 6 | `currency` | ISO 4217 code via `CURRENCY_MARKERS`; `$` as printed |
-| 7–12 | `subtotal`, `discount`, `service_charge`, `tax`, `rounding`, `total` | `format_amount` |
-| 13 | `line_item_count` | integer; empty for FAILED |
-| 14 | `missing_values` | `field: reason` for each empty brief field, joined by `; `. Reasons: `not printed`, `illegible`, `partly legible`, `could not be parsed ('<text>')`, `ambiguous date order ('<text>')`, `invalid date ('<text>')`, `currency marker not recognised ('<text>')`, `withheld (document failed)` |
-| 15 | `finding_count` | number of findings, all severities |
-| 16 | `finding_codes` | codes joined by `;`, same order as `review_reasons` |
-| 17 | `duplicate_of` | relative path of the original, else empty |
-| 18 | `date_printed` | primary date text as printed |
-| 19 | `currency_printed` | primary currency text as printed |
-| 20 | `ocr_lines` | number of numbered OCR lines (0 when unavailable); empty when no primary record |
-| 21 | `content_size` | `WxH` |
-| 22 | `sharpness` | 1 decimal |
-| 23 | `contrast` | 1 decimal |
-| 24 | `sha256` | lowercase hex |
-| 25 | `primary_source` | `<backend>-<served model>/<prompt-version>`, e.g. `claude-code-claude-sonnet-5/primary-v1`; empty when no response |
-| 26 | `second_source` | same for the second read; empty when unavailable |
+| 1 | `review_priority` | `1` FAILED, `2` LOW, `3` MEDIUM, `4` HIGH, so a plain ascending sort puts the work first (Rev-73) |
+| 2 | `band` | `FAILED` / `LOW` / `MEDIUM` / `HIGH` |
+| 3 | `review_reasons` | REQ-40; empty when no findings |
+| 4 | `file` | path relative to the input folder, `/` separators |
+| 5 | `vendor` | printed text, whitespace collapsed |
+| 6 | `date` | ISO date |
+| 7 | `currency` | ISO 4217 code via `CURRENCY_MARKERS`; `$` as printed |
+| 8–13 | `subtotal`, `discount`, `service_charge`, `tax`, `rounding`, `total` | `format_amount` |
+| 14 | `line_item_count` | integer; empty for FAILED |
+| 15 | `missing_values` | `field: reason` for each empty brief field, joined by `; `. Reasons: `not printed`, `illegible`, `partly legible`, `could not be parsed ('<text>')`, `ambiguous date order ('<text>')`, `invalid date ('<text>')`, `currency marker not recognised ('<text>')`, `withheld (document failed)` |
+| 16 | `finding_count` | number of findings, all severities |
+| 17 | `finding_codes` | codes joined by `;`, same order as `review_reasons` |
+| 18 | `duplicate_of` | relative path of the original, else empty |
+| 19 | `date_printed` | primary date text as printed |
+| 20 | `currency_printed` | primary currency text as printed |
+| 21 | `ocr_lines` | number of numbered OCR lines (0 when unavailable); empty when no primary record |
+| 22 | `content_size` | `WxH` |
+| 23 | `sharpness` | 1 decimal |
+| 24 | `contrast` | 1 decimal |
+| 25 | `sha256` | lowercase hex |
+| 26 | `primary_source` | `<backend>-<served model>/<prompt-version>`, e.g. `claude-code-claude-sonnet-5/primary-v1`; empty when no response |
+| 27 | `second_source` | same for the second read; empty when unavailable |
 
-FAILED rows: columns 4–12, 13, 18, 19 empty.
+FAILED rows: columns 5–13, 14, 19, 20 empty.
 
 ### 8.2 `line_items.csv`
 Rows only for documents that are neither FAILED nor duplicates (REQ-37), so no line is counted twice.
 
 | # | Column | Content |
 |---|---|---|
-| 1 | `band` | document band |
-| 2 | `file` | as receipts.csv |
-| 3 | `line_no` | 1-based printed order |
-| 4 | `description` | printed text |
-| 5 | `quantity` | Decimal as printed scale; empty if not printed |
-| 6 | `unit_price` | `format_amount` |
-| 7 | `amount` | `format_amount` |
-| 8 | `grounded` | `yes` if every non-null value of the line is grounded, `no` otherwise, empty when OCR unavailable; this is the per-line record behind the `info` finding `LINE_ITEMS_NOT_GROUNDED` |
-| 9 | `sha256` | as receipts.csv |
+| 1 | `review_priority` | `1` FAILED, `2` LOW, `3` MEDIUM, `4` HIGH, so a plain ascending sort puts the work first (Rev-73) |
+| 2 | `band` | document band |
+| 3 | `file` | as receipts.csv |
+| 4 | `line_no` | 1-based printed order |
+| 5 | `description` | printed text |
+| 6 | `quantity` | Decimal as printed scale; empty if not printed |
+| 7 | `unit_price` | `format_amount` |
+| 8 | `amount` | `format_amount` |
+| 9 | `grounded` | `yes` if every non-null value of the line is grounded, `no` otherwise, empty when OCR unavailable; this is the per-line record behind the `info` finding `LINE_ITEMS_NOT_GROUNDED` |
+| 10 | `sha256` | as receipts.csv |
 
 ### 8.3 Sort and format
 - `receipts.csv`: band rank FAILED < LOW < MEDIUM < HIGH; then `finding_count` descending; then `file` ascending (ordinal string compare).
 - `line_items.csv`: documents in `receipts.csv` order, then `line_no` ascending.
+- Both files carry `review_priority`, which rises in that order, so sorting a spreadsheet by it ascending keeps the work first (Rev-73).
 - Header row always written, also for an empty input folder. No timestamps in either file.
 - Text cells that a spreadsheet would read as a formula are prefixed with `'` (REQ-39, Rev-54).
 
@@ -391,7 +394,8 @@ A mutation is applicable only if the unmutated document is MEDIUM or HIGH. **Det
 ## 10. CLI
 ```
 tallyproof run INPUT_DIR --out OUT_DIR [--offline]
-tallyproof eval [--live] [--out OUT_DIR]          # default OUT_DIR: docs/eval
+tallyproof eval [--out OUT_DIR]                   # cached; default OUT_DIR: docs/eval
+tallyproof eval --live                            # report.md in out/eval-live/live-<ts>/
 tallyproof --help | run --help | eval --help
 ```
 - stdout (run): `<n> documents: FAILED a, LOW b, MEDIUM c, HIGH d. Wrote <out>/receipts.csv and <out>/line_items.csv`
@@ -459,7 +463,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 ### Output and CLI
 - **AC-36** (REQ-36, REQ-37) Header rows equal the §8.1 and §8.2 column lists exactly.
 - **AC-37** (REQ-39) The e2e `receipts.csv` starts with bytes `EF BB BF` and uses `\r\n`; in `credit_note` the total `12.50-` is written `-12.50`; a null subtotal is an empty cell, never `0`.
-- **AC-38** (REQ-38) Results with bands {HIGH, FAILED, LOW, MEDIUM, LOW} and differing finding counts sort as FAILED, LOW (more findings), LOW, MEDIUM, HIGH, ties by file name; `line_items.csv` follows document order.
+- **AC-38** (REQ-38) Results with bands {HIGH, FAILED, LOW, MEDIUM, LOW} and differing finding counts sort as FAILED, LOW (more findings), LOW, MEDIUM, HIGH, ties by file name; `line_items.csv` follows document order. `review_priority` is `1`/`2`/`3`/`4` for FAILED/LOW/MEDIUM/HIGH in both files, and a stable ascending sort by it leaves the rows as written (Rev-73).
 - **AC-39** (REQ-40) For `total_mismatch` plus a soft finding, `review_reasons` lists the hard message first, joined by ` | `, and `finding_codes` uses the same order.
 - **AC-40** (REQ-41) `tallyproof --help` and `run --help` exit 0; a missing input folder exits 1 with a stderr message; the e2e offline run prints exactly one stdout line matching §10 and every log line goes to stderr.
 - **AC-41** (REQ-42, REQ-45) `tallyproof eval --out <tmp>`, with golden dir, samples dir and cache dir pointed at a builder-made mini set (3 golden files over e2e images), writes `report.md` containing per-field accuracy and per-band precision in `k/n (p %)` form, the planted table, the synthetic section and the naive-baseline line.
@@ -468,7 +472,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-42** (REQ-43) `golden()` and `golden(labelled_by="ana")` load. Each of these raises an error naming the file and the field or key: `golden(verified_by=MISSING)`, `golden(verified_by="")`, `golden(verified_by="claude-draft")`, `golden(total=MISSING)`, `golden(total=12.5)` (number), `golden(date="05/03/2018")`, `golden(reviewer="x")` (unknown top-level key), `golden(line_item_overrides={"sku": "P004"})` (unknown line-item key).
 - **AC-43** (REQ-44) `tests/test_golden_regression.py` replays `cache/` for every `eval/golden/*.json` and asserts HIGH precision = 100 % and ≤ 1 clean receipt in LOW/FAILED (needs the golden set and cache from batch E).
 - **AC-44** (REQ-45) With 3 HIGH documents of which 2 have key values right, precision is reported `2/3 (66.7 %)`.
-- **AC-45** (REQ-46) `eval --live` with fake backends writes records under `EVAL_LIVE_DIR/live-<ts>/cache/` (not under the report folder), and a hash of `CACHE_DIR` taken before and after is unchanged.
+- **AC-45** (REQ-46) `eval --live` with fake backends writes records under `EVAL_LIVE_DIR/live-<ts>/cache/` and `report.md` under `EVAL_LIVE_DIR/live-<ts>/`; the default report folder and a hash of `CACHE_DIR` taken before and after are unchanged. `eval --live --out <dir>` exits 2 (Rev-74).
 - **AC-46** (REQ-47) On `clean_exclusive`, P1–P5 produce exactly: total `12.60`; subtotal/total swapped; first item removed; total `125.00`; tax `0.81`. Over all clean layouts, P1–P4 are detected and P5 flagged for every applicable case; non-applicable ones are counted N/A. The golden regression test asserts the same rates on golden receipts.
 - **AC-47** (REQ-48) With the committed cache (batch E), `eval/synthetic/blank.png` and `noise.png` are FAILED or LOW with every value cell empty.
 - **AC-48** (REQ-49) Over the clean layouts, the naive check flags at least `clean_inclusive` (lines include tax; printed subtotal excludes it) and `parking_ticket` (no lines, no subtotal), while TallyProof puts no clean layout in LOW/FAILED; the report shows both counts.
@@ -531,13 +535,13 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-20 | 2026-12-05 | §1.1, §5.4 | `parse_quantity` accepts a trailing unit only from the closed list `QUANTITY_UNITS` in `config.py` (`KG G L ML PC PCS EA UNIT UNITS`, case-insensitive), replacing "a trailing unit of letters". Any other letters → ParseError. | A misread `O` or `Q` must not be dropped as a unit | project owner 2026-12-05 |
 | Rev-21 | 2026-12-05 | §5.4 | Currency markers in `parse_amount` are case-insensitive (`rm 3.00` → `3.00`). | Consistent with the §5.4 currency rule | project owner 2026-12-05 |
 | Rev-22 | 2026-12-05 | §1.1, §5.4 | `LITRE_UNITS` (`L`, `ML`) are accepted only when all uppercase or after a space: `2l`, `1l`, `500ml` → ParseError; `2L`, `2 l`, `500ML` parse. In the same change `PKT`, `NOS`, `BOX` were added to `QUANTITY_UNITS` (extends Rev-20). §1.1 and §5.4 wording brought in line with Rev-17–Rev-22. | A lowercase `l` attached to a number may be a misread digit `1` | project owner 2026-12-05 |
-| Rev-23 | 2026-12-05 | §6.3, §6.4 | A discount, service charge, tax or rounding that is printed but cannot be parsed is not treated as 0: `LINES_MISMATCH`, `TOTAL_MISMATCH` and the amount formulas of `TAX_RATE_IMPLAUSIBLE` are N/A. A null one (any reason) is 0. In `LINES_MISMATCH` an unparseable subtotal or total counts as missing. | Avoid a hard mismatch built on an unknown term | Claude, Batch B; to be reviewed by project owner |
-| Rev-24 | 2026-12-05 | §6.4 | `TAX_SUMMARY_MISMATCH` compares the row sum with T only when the printed tax and every row tax parse. | A missing value is not 0 here | Claude, Batch B; to be reviewed by project owner |
-| Rev-25 | 2026-12-05 | §6.4 | `TAX_RATE_IMPLAUSIBLE`: tax-summary row rates are printed rates too; with a printed rate, a formula whose input is missing is left out and the finding needs every computable formula to fail; an unparseable rate counts as no rate. One finding per document. | §6.4 did not say | Claude, Batch B; to be reviewed by project owner |
-| Rev-26 | 2026-12-05 | §6.6 | The 'other fields' of `FIELD_ILLEGIBLE` and `AMOUNT_UNPARSEABLE` include line-item and tax-summary values (descriptions for `FIELD_ILLEGIBLE` only). | §6.6 did not say | Claude, Batch B; to be reviewed by project owner |
-| Rev-27 | 2026-12-05 | §5.4 | `vendor_match` is false when either vendor normalises to an empty string. | An empty string is contained in every string | Claude, Batch B; to be reviewed by project owner |
-| Rev-28 | 2026-12-05 | §6.5, AC-28 | With the v1 `CURRENCY_MARKERS` (MYR only) `CURRENCY_DISAGREES` cannot occur on real input; the check is built and its test case adds a second marker for the duration of the test. | AC-28 needs two recognised codes | Claude, Batch B; to be reviewed by project owner |
-| Rev-29 | 2026-12-05 | §6.2 | The value is normalised like the line for text, date and currency matching; for amounts, quantities and rates the digits-and-point form is taken from the value as given (NFKC), without confusable replacement. | §6.2 only described line normalisation; `S$12.50` must not become `512.50` | Claude, Batch B; to be reviewed by project owner |
+| Rev-23 | 2026-12-05 | §6.3, §6.4 | A discount, service charge, tax or rounding that is printed but cannot be parsed is not treated as 0: `LINES_MISMATCH`, `TOTAL_MISMATCH` and the amount formulas of `TAX_RATE_IMPLAUSIBLE` are N/A. A null one (any reason) is 0. In `LINES_MISMATCH` an unparseable subtotal or total counts as missing. | Avoid a hard mismatch built on an unknown term | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-24 | 2026-12-05 | §6.4 | `TAX_SUMMARY_MISMATCH` compares the row sum with T only when the printed tax and every row tax parse. | A missing value is not 0 here | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-25 | 2026-12-05 | §6.4 | `TAX_RATE_IMPLAUSIBLE`: tax-summary row rates are printed rates too; with a printed rate, a formula whose input is missing is left out and the finding needs every computable formula to fail; an unparseable rate counts as no rate. One finding per document. | §6.4 did not say | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-26 | 2026-12-05 | §6.6 | The 'other fields' of `FIELD_ILLEGIBLE` and `AMOUNT_UNPARSEABLE` include line-item and tax-summary values (descriptions for `FIELD_ILLEGIBLE` only). | §6.6 did not say | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-27 | 2026-12-05 | §5.4 | `vendor_match` is false when either vendor normalises to an empty string. | An empty string is contained in every string | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-28 | 2026-12-05 | §6.5, AC-28 | With the v1 `CURRENCY_MARKERS` (MYR only) `CURRENCY_DISAGREES` cannot occur on real input; the check is built and its test case adds a second marker for the duration of the test. | AC-28 needs two recognised codes | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
+| Rev-29 | 2026-12-05 | §6.2 | The value is normalised like the line for text, date and currency matching; for amounts, quantities and rates the digits-and-point form is taken from the value as given (NFKC), without confusable replacement. | §6.2 only described line normalisation; `S$12.50` must not become `512.50` | Claude, Batch B; reviewed and accepted by project owner 2026-12-05 |
 | Rev-30 | 2026-12-05 | §6.3, AC-24 | A line item whose amount is null with `not_printed` is a row printed without an amount: it counts as 0 in L and is not listed by `LINE_AMOUNT_MISSING`. Only `illegible`, `partly_legible` or unparseable amounts are missing (they raise `LINE_AMOUNT_MISSING` and make `LINES_MISMATCH` N/A). The 0 is used in the sum only; the amount stays empty (REQ-31). | Receipts print rows with no amount; they are not doubtful reads | project owner 2026-12-05 |
 | Rev-31 | 2026-12-05 | §6.1, §6.4, AC-26 | `CURRENCY_NOT_PRINTED` severity is `info` (was `soft`), so on its own it does not prevent HIGH. Replaces the §6.1 note that no v1 code uses `info`. | A missing marker is a fact about the document, not a doubtful read | project owner 2026-12-05 |
 | Rev-32 | 2026-12-05 | §6.3 | If every line amount is null with `not_printed`, the lines-vs-subtotal check is N/A (no `LINES_MISMATCH`); `TOTAL_MISMATCH` is unaffected. §6.1 and the §6.3–§6.4 tables updated to match Rev-30–Rev-32. | With no printed amounts there is nothing to add up | project owner 2026-12-05 |
@@ -581,3 +585,5 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-70 | 2026-12-05 | REQ-46, AC-45, §1.1 | `eval --live` writes its run folders under `EVAL_LIVE_DIR` (`out/eval-live/`, ignored), not under the report folder; only `docs/eval/report.md` is committed. | Live responses of an evaluation run are not deliverables | project owner 2026-12-05 |
 | Rev-71 | 2026-12-05 | AC-53, REQ-20 | The final CSVs are copied to `results/receipts.csv` and `results/line_items.csv` and committed (the copy is documented in the README); `out/` stays ignored. `.gitattributes` keeps their bytes unchanged. | AC-53 compared against an `out/` that is not committed | project owner 2026-12-05 |
 | Rev-72 | 2026-12-06 | §1.1, REQ-46 | `docs/eval/live_check.md`, a short dated comparison of one live run with the committed cache, is also committed. It is not reproducible from the repository, and `eval` does not write it (amends Rev-70). | The live results stay on record next to the reproducible report | project owner 2026-12-06 |
+| Rev-73 | 2026-12-06 | REQ-36–REQ-38, §8.1–§8.3, AC-38 | New first column `review_priority` in `receipts.csv` and `line_items.csv`: 1 FAILED, 2 LOW, 3 MEDIUM, 4 HIGH. | Sorting the `band` column alphabetically puts HIGH before LOW and MEDIUM | project owner 2026-12-06 |
+| Rev-74 | 2026-12-06 | REQ-42, REQ-46, §10, AC-45 | `eval --live` writes `report.md` into its own `out/eval-live/live-<ts>/` folder and never touches `docs/eval/`; `--live` and `--out` cannot be combined (amends Rev-68, Rev-70). | A live run overwrote the committed, reproducible report | project owner 2026-12-06 |

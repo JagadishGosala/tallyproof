@@ -39,7 +39,7 @@ def test_dns_lookup_is_blocked():
     "args",
     [
         ["claude", "--version"],
-        [r"<home>\AppData\Roaming\npm\claude.cmd", "-p", "hi"],
+        [r"C:\Tools\someone\AppData\Roaming\npm\claude.cmd", "-p", "hi"],
         ["/usr/local/bin/claude", "-p", "hi"],
         "claude -p hi",
     ],

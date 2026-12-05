@@ -1,5 +1,7 @@
 """`tallyproof eval`: run the pipeline over the golden and synthetic images and write report.md.
 
+A live run writes its report into its own run folder, never into the committed report folder.
+
 REQ-42, REQ-45–REQ-49; SPEC §9. Every number in the report is computed here from the results.
 Without `live`, only the cache is used, and the report has no time stamps, so two runs give the
 same bytes.
@@ -316,24 +318,27 @@ def _live(golden: list[GoldenDoc], run_dir: Path) -> tuple[list[DocumentResult],
     return results, run_pipeline(config.SYNTHETIC_DIR, offline=False, cache_dir=cache_dir)
 
 
-def evaluate(out_dir: Path, *, live: bool, now: datetime | None = None) -> Path:
-    """Write `out_dir/report.md` and return its path.
+def evaluate(out_dir: Path | None, *, live: bool, now: datetime | None = None) -> Path:
+    """Write report.md and return its path: into `out_dir`, or with `live` into the run folder
+    under `EVAL_LIVE_DIR`, where `out_dir` is not used (Rev-74).
 
     Raises GoldenError for an invalid golden file or one without a sample image.
     """
-    out_dir = Path(out_dir)
     golden = load_golden_set(config.GOLDEN_DIR)
     present = {document.rel_path for document in list_documents(config.SAMPLES_DIR)}
     for doc in golden:
         if doc.file not in present:
             raise GoldenError(f"{doc.file}: no such image in {config.SAMPLES_DIR}")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    if not live:
+        out_dir = Path(out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
 
     samples = run_pipeline(config.SAMPLES_DIR, offline=True, cache_dir=config.CACHE_DIR)
     live_run = None
     if live:
         run_dir = config.EVAL_LIVE_DIR / f"live-{(now or datetime.now(UTC)):%Y%m%dT%H%M%SZ}"  # ignored by git
         read, synthetic = _live(golden, run_dir)
+        out_dir = run_dir
         cache_dir = run_dir / "cache"
         inside = cache_dir.is_relative_to(config.PROJECT_ROOT)
         live_run = (cache_dir.relative_to(config.PROJECT_ROOT) if inside else cache_dir).as_posix()

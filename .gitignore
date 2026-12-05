@@ -21,7 +21,10 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Keep (committed): cache/ (model responses for offline replay), docs/eval/, data/, docs/ai/, transcripts/
+# Session transcripts stay on this machine; docs/ai/INTERACTIONS.md is the readable log.
+transcripts/
+
+# Keep (committed): cache/ (model responses for offline replay), docs/eval/, data/, docs/ai/
 # Run outputs are not committed.
 
 /out/

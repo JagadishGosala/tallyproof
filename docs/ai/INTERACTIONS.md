@@ -4,7 +4,7 @@
 ### 2026-12-05 19:23:49 · PROMPT · session b27d52ab
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.claude\hooks\log_interaction.py in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\.claude\hooks\log_interaction.py in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="0dcf">
@@ -76,7 +76,7 @@ I've written the four design documents and no code. A script checked the cross-r
 ### 2026-12-05 19:57:09 · PROMPT · session b27d52ab
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="0dcf">
@@ -143,7 +143,7 @@ Tasks per batch: A 3, B 4, C 4, D 3, E 4, F 2. Planned live `claude -p` calls ar
 ### 2026-12-05 20:16:47 · PROMPT · session b27d52ab
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\SPEC.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\docs\SPEC.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 Add a case `ocr_unavailable_second_agrees` to AC-31's family (OCR unavailable; second read agrees on vendor, date and total) expecting band MEDIUM with codes exactly [OCR_UNAVAILABLE], and record it as a SPEC Â§13 Revisions row.
 ````
 
@@ -194,7 +194,7 @@ Should I update these three too?
 ### 2026-12-05 20:36:12 · PROMPT · session b27d52ab
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\eval\golden\X00016469671.json in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\eval\golden\X00016469671.json in the IDE. This may or may not be related to the current task.</ide_opened_file>
 Make the suggested changes as well.
 In SPEC Â§9.1 add a required golden key "verified_by" (string: who checked the labels against the image; "labelled_by" may be "claude-draft"), update AC-42's golden() builder and loader cases to match, state that any other unknown key is rejected, and add a Â§13 Revisions row for it.
 ````
@@ -225,7 +225,7 @@ Counts are unchanged: 54 REQs, 54 ACs, 20 tasks. I've appended an AI log entry.
 ### 2026-12-05 20:41:12 · PROMPT · session b27d52ab
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="0dcf">
@@ -283,7 +283,7 @@ Batch A is finished (A1, A2, A3), and I've stopped before Batch B as you asked. 
 ### 2026-12-05 20:54:15 · PROMPT · session 4a8033d0
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="a047">
@@ -339,7 +339,7 @@ One hiccup: my first edit command hung on a stray `cat` I had left in it. I stop
 ### 2026-12-05 20:59:34 · PROMPT · session 4a8033d0
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="a047">
@@ -571,7 +571,7 @@ Write docs/spikes/C0_findings.md with commands and observed output, and propose 
 ### 2026-12-05 21:29:18 · PROMPT · session 4a8033d0
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\docs\ai\AI_LOG_RAW.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
 reload the environment variables and then resume
 ````
 
@@ -581,7 +581,7 @@ reload the environment variables and then resume
 <task-notification>
 <task-id>bn09dqnyr</task-id>
 <tool-use-id>toolu_018H5rZU2Ac9CVvfQjNKzoXQ</tool-use-id>
-<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bn09dqnyr.output</output-file>
+<output-file><temp>\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bn09dqnyr.output</output-file>
 <status>completed</status>
 <summary>Background command "Gemini call 2: second schema with image" completed (exit code 0)</summary>
 </task-notification>
@@ -593,7 +593,7 @@ reload the environment variables and then resume
 <task-notification>
 <task-id>bsgxsvbl2</task-id>
 <tool-use-id>toolu_01YGB7ifeyjUBAtVm6ZL7DMy</tool-use-id>
-<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bsgxsvbl2.output</output-file>
+<output-file><temp>\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bsgxsvbl2.output</output-file>
 <status>failed</status>
 <summary>Background command "Gemini call 3: primary schema, low thinking" failed with exit code 1</summary>
 </task-notification>
@@ -605,7 +605,7 @@ reload the environment variables and then resume
 <task-notification>
 <task-id>bpjydbadh</task-id>
 <tool-use-id>toolu_01KWAXh4MaGs1k7XZSMu1Lzz</tool-use-id>
-<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bpjydbadh.output</output-file>
+<output-file><temp>\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bpjydbadh.output</output-file>
 <status>completed</status>
 <summary>Background command "Gemini call 4: primary schema on 3.5 Flash" completed (exit code 0)</summary>
 </task-notification>
@@ -617,7 +617,7 @@ reload the environment variables and then resume
 <task-notification>
 <task-id>bic5v175f</task-id>
 <tool-use-id>toolu_01QQqWZL7fSLTebrfV1FtMAG</tool-use-id>
-<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bic5v175f.output</output-file>
+<output-file><temp>\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bic5v175f.output</output-file>
 <status>completed</status>
 <summary>Background command "Gemini call 5: primary via response_schema" completed (exit code 0)</summary>
 </task-notification>
@@ -1371,7 +1371,7 @@ All four fixes are in, and the 25 cached images re-validate to **HIGH 3, MEDIUM 
 - **Suffix risk:** if the model misreads a final `5` as `S` (`12.5S`), the digit is now silently dropped. Grounding and the arithmetic checks may or may not catch it.
 - **Attached codes and grounding:** a line reading `67.67S` would be normalised to `67.675` and fail to match. None of the 25 images hit this, so I didn't change it.
 - **Evaluation:** golden files expect an ISO currency code or null. A `$` receipt would need a rule before it can be scored.
-- **`out/`:** the CSVs there are now the re-validated versions. The original D3 files are in `<home>\AppData\Local\Temp\claude\s\270588640659\scratchpad\before_r55\`; copy them elsewhere if you want to keep them.
+- **`out/`:** the CSVs there are now the re-validated versions. The original D3 files are in `<temp>\claude\s\270588640659\scratchpad\before_r55\`; copy them elsewhere if you want to keep them.
 ````
 
 ### 2026-12-05 23:21:14 · PROMPT · session 4a8033d0
@@ -1432,7 +1432,7 @@ Only one golden receipt is HIGH, so this says very little about HIGH precision. 
 - **LOW rows:** `X51005200931` (tax summary doesn't add up), `X51005301666` (duplicate) and `X51005447851` (total not grounded, with no second read to confirm it).
 - **Eval code:** it didn't exist yet, so for ruling (3) I created only the currency comparison, in [golden.py](tallyproof/evaluation/golden.py). The rest is still task E1.
 - **TRACEABILITY:** I briefly dropped `AC-41` from the REQ-45 row while editing it, then restored it.
-- **`out/`:** the previous CSVs are in `<home>\AppData\Local\Temp\claude\s\270588640659\scratchpad\before_r59\`.
+- **`out/`:** the previous CSVs are in `<temp>\claude\s\270588640659\scratchpad\before_r59\`.
 
 **To fill the 20 gaps** (20 Gemini calls, no `claude` calls), run this in PowerShell:
 ```powershell
@@ -1445,7 +1445,7 @@ I'd do this before evaluation, otherwise three of the ten golden receipts are he
 ### 2026-12-05 23:25:00 · PROMPT · session 4a8033d0
 
 ````text
-<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+<ide_opened_file>The user opened the file <repo>\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
 
 
 <pasted_content id="a047">
@@ -1936,7 +1936,7 @@ The live evaluation is running (12 `claude -p` calls). I'll compare it with the 
 <task-notification>
 <task-id>bve7x2dxj</task-id>
 <tool-use-id>toolu_01M8ecL8w5FC5U5fJrnELqy8</tool-use-id>
-<output-file><home>\AppData\Local\Temp\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bve7x2dxj.output</output-file>
+<output-file><temp>\claude\2d3f9691f4a2996d\4a8033d0-b6eb-409d-8511-d6bdc63f6a73\tasks\bve7x2dxj.output</output-file>
 <status>completed</status>
 <summary>Background command "Run the live evaluation" completed (exit code 0)</summary>
 </task-notification>
@@ -2120,4 +2120,171 @@ I added P6 to [live_check.md](docs/eval/live_check.md) in the same form as P3; t
 The full suite gives `1068 passed, 1 deselected`. I made no model calls and committed nothing.
 
 **To commit:** `docs/eval/live_check.md` and `docs/ai/AI_LOG_RAW.md`. `docs/ai/INTERACTIONS.md` also shows as modified; I didn't edit it.
+````
+
+### 2026-12-06 00:25:58 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Do Batch F from docs/TASKS.md. README.md is written for a finance-ops user and a reviewing engineer:
+- What TallyProof does in 3 lines; quickstart that works with no accounts: `uv sync` then `uv run tallyproof run data/receipts --offline --out out/` and `uv run tallyproof eval`.
+- Live use: Claude Code CLI signed in + GEMINI_API_KEY; what gets sent where.
+- How to read the CSVs: every column, the sort order, and what each band means (HIGH = vendor/date/total proven by OCR citation + independent second read + arithmetic; not line items).
+- Why the confidence is trustworthy, in 5 bullets, linking docs/eval/report.md, with the honest caveats (n=4 HIGH, rules tuned on these images, shared-misread result).
+- Architecture diagram (mermaid) and the docs map (SPEC/DESIGN/TASKS/TRACEABILITY/AI log).
+- Known limitations and what I'd do next.
+Then finalise TRACEABILITY: every REQ row has a Result from a real pytest run or is marked cut/manual with a reason. Append the AI log entry. Don't commit. STOP and show README.
+</pasted_content id="a047">
+````
+
+### 2026-12-06 00:31:36 · REPLY · session 4a8033d0
+
+````text
+Written for: finance-ops reviewers and engineers reviewing the repository.
+
+Batch F is done: README rewritten, TRACEABILITY finalised, AI log entry added. `1068 passed, 1 deselected`. Nothing is committed and I made no model calls.
+
+## Check this first: your email address is in the pushed repository
+`transcripts/b27d52ab-e6fa-4f89-849f-242222c2efa6.jsonl` contains your email address 3 times, inside recorded session context. It is tracked and already on `origin/main`. I found no API keys in it. I didn't edit it, as `transcripts/` is off limits to me.
+
+If the repository is public, removing the file in a new commit won't remove it from history; that needs a history rewrite and a force push. Look through the whole file for other personal details too, and check whether the logging hook will add more. The README links to `transcripts/`.
+
+## Where I departed from your wording
+You described HIGH as vendor, date and total "proven by OCR citation + independent second read + arithmetic". The code doesn't support that, so the README says what it does:
+- The second read must match the total and date, but **it need not return a vendor**.
+- Arithmetic never checks the vendor or date, and **a receipt with nothing to add up can still be HIGH**.
+- I wrote "supported by independent evidence" rather than "proven".
+
+## TRACEABILITY
+- Every REQ row now has verbatim per-file pytest results, except:
+  - **REQ-16, 51, 53:** manual, your review isn't recorded yet.
+  - **REQ-54:** cut.
+- **REQ-20:** I also ran the AC-53 comparison twice; both matched `results/`. Your sign-off is still open.
+- **REQ-11 and 14:** the live smoke result predates the v2 prompts.
+
+## Still open
+- **SPEC:** I propose no new revision. Rev-23â€“29 are still marked "to be reviewed by project owner".
+- **[DESIGN.md](docs/DESIGN.md)** is out of date and wasn't in this batch. It says precision has no confidence interval, that every failure has at least two detectors, and it lists planted errors only up to P5 in its module layout.
+- **Sorting:** sorting the `band` column alphabetically gives the wrong order. The README warns about it and lists a rank column as next work.
+- **Diagram:** I haven't rendered the mermaid diagram.
+
+I tested the quickstart in a fresh local clone with no keys: both CSVs matched `results/` and all tests passed.
+
+## README
+
+````markdown
+# TallyProof
+
+TallyProof reads a folder of receipt and invoice images and writes a spreadsheet: vendor, date, line items, subtotal, tax, total, currency.
+It checks its own reading with code and puts each document in a confidence band: FAILED, LOW, MEDIUM or HIGH.
+The documents that need a person come first, each with the reason in plain words.
+
+- [Quickstart](#quickstart-no-accounts-needed)
+- For finance staff: [For finance reviewers](#for-finance-reviewers)
+- For engineers: [Why the confidence can be trusted](#why-the-confidence-can-be-trusted-and-how-far) Â· [Architecture](#architecture) Â· [Documents](#documents)
+
+## Quickstart (no accounts needed)
+
+### Install
+
+You need [uv](https://docs.astral.sh/uv/). The first `uv sync` downloads Python 3.12 (if missing) and the packages.
+
+```powershell
+uv sync
+```
+
+### Offline replay
+
+The model responses for the 45 sample receipts are saved in `cache/`, so this needs no accounts, keys or model calls:
+
+```powershell
+uv run tallyproof run data/receipts --offline --out out/
+uv run tallyproof eval
+```
+
+The first command prints `45 documents: FAILED 0, LOW 2, MEDIUM 28, HIGH 15.` and writes `out/receipts.csv` and `out/line_items.csv`. The second rewrites [docs/eval/report.md](docs/eval/report.md) with the same content as the committed file (on Windows, git may list it as changed because of line endings only).
+
+## Live use
+
+Needed only to read images that are not in `cache/`.
+
+### Keys
+
+| Needed | How |
+|---|---|
+| Claude Code CLI, signed in | Install it and run `claude` once to sign in. TallyProof starts `claude -p` for the first read. |
+| Gemini API key (free tier) | Set `GEMINI_API_KEY` in
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````
+
+### 2026-12-06 00:40:44 · PROMPT · session 4a8033d0
+
+````text
+<ide_selection>The user selected the lines 11 to 11 from <repo>\transcripts\b27d52ab-e6fa-4f89-849f-242222c2efa6.jsonl:
+Jagadish
+
+This may or may not be related to the current task.</ide_selection>
+
+
+<pasted_content id="a047">
+Final fixes, test-first where code changes. Then STOP (don't commit).
+1. Privacy: remove transcripts/ from the repo (git rm -r --cached transcripts) and add `transcripts/` to .gitignore; update the .gitignore Keep comment and the README Documents row (INTERACTIONS.md is the readable log). In docs/ai/INTERACTIONS.md replace every `e:\projects\<parent>\tallyproof\` prefix (any case) with `<repo>\` and the `<home>\...` temp path with `<temp>\...`. Change .claude/hooks/log_interaction.py to apply the same redaction when it writes, with a test. Grep the whole repo (excluding data/) for the parent folder name, "<users>\\", and "@" email patterns and show zero hits.
+2. SPEC: mark Rev-23 to Rev-29 "reviewed and accepted by project owner 2026-12-05".
+3. DESIGN.md: bring it in line with the current SPEC and report: Wilson 95% lower bounds on every rate, P6 (shared misread in both reads) and its result, the planted list P1â€“P6 in the module layout, and the detector claim stated as measured (which checks catch which planted error), not "every failure has at least two detectors".
+4. New first CSV column `review_priority` in receipts.csv and line_items.csv: 1 = FAILED, 2 = LOW, 3 = MEDIUM, 4 = HIGH, so a plain ascending sort in any spreadsheet puts the work first. Test-first, Revisions row, README column tables and the "do not re-sort" note updated (sort by review_priority instead). Remove the rank column from "What I would do next".
+5. `eval --live` writes its report.md inside its own out/eval-live/live-<ts>/ folder and never touches docs/eval/; update README, REQ/AC, tests.
+6. README: add one line under Known limitations: "Sample images are from the public ICDAR 2019 SROIE receipt dataset." In the mermaid diagram replace the dotted edge with `B -.->|identical copy, no model call| I`.
+7. Regenerate results/ offline as the README describes, run `tallyproof run data/receipts --offline --out out/` twice and show Get-FileHash equal to results/, run `tallyproof eval` and show docs/eval/report.md unchanged except for anything item 4 changes. Full pytest. Update TRACEABILITY and the AI log.
+</pasted_content id="a047">
+````
+
+### 2026-12-06 00:48:22 · REPLY · session 4a8033d0
+
+````text
+All seven items are done and I've stopped. Nothing is committed; only the removal of `transcripts/` is staged. `1088 passed, 1 deselected` (1068 before; the new tests first gave 23 failures). I made no model calls.
+
+## Before you push: git history still exposes the data
+These fixes only change the current files:
+- **Earlier commits** still hold the transcript with your email, the paths in the log, and the original cache records. Removing them needs a history rewrite and a force push. I haven't done either.
+- **Commit metadata:** your commits are authored with a personal gmail address, which anyone can read in a public repository. GitHub offers a `noreply` address, which you could apply in the same rewrite.
+
+## Scan
+It covers the 237 files git tracks or would add, excluding `data/`:
+
+```
+parent-folder hits: 0 | 'Users' hits: 0 | email hits: 0
+```
+
+Your local copy of the transcript is still on disk, now ignored, and still contains them.
+
+**I had to edit nine `cache/` records to get there:**
+- One saved Claude reply included a temp file path with your user name.
+- Eight records held merchant email addresses read off four receipts.
+
+I replaced only those strings with `<temp>` and `<email>`. The CSVs and report are unaffected. Nothing stops a future live run from writing such strings into `cache/` again; redacting at write time would need a SPEC revision.
+
+## Hashes
+Two offline runs gave the same result both times:
+
+| File | SHA-256, `out/` and `results/` identical |
+|---|---|
+| `receipts.csv` | `BFC2364A7065FD05632EF2A7BE3F1667511467BFA2526231C22B86366564A351` |
+| `line_items.csv` | `87FC74279B156C11A216A61226A6297A24C8ED057BE96D7C93972054CAD1FE2D` |
+
+Apart from the new first column, both files match the previously committed ones exactly. `docs/eval/report.md` is unchanged.
+
+## What changed
+- **Log hook:** it now redacts paths, the parent folder name and email addresses, in both the log and the local transcript copy.
+- **SPEC:** Rev-23 to 29 are marked accepted, with Rev-73 (`review_priority`) and Rev-74 (live report location) added.
+- **`eval --live`:** combining it with `--out` is now a usage error, so a live report can't be aimed at `docs/eval/`.
+- **README:** the Documents row, column tables, sorting note, dataset line, diagram edge and next steps are updated.
+- **TRACEABILITY and AI log:** both updated.
+- **A test I touched:** I changed one made-up path in `test_scaffold.py` so it doesn't match the scan; what it checks is the same.
+
+## What DESIGN now says about detection
+The measurement on the 15 HIGH receipts doesn't support the old "at least two detectors" claim:
+- **A removed line item (P3)** is caught by arithmetic alone. With nothing to add up, it goes unnoticed.
+- **A changed total (P1, P2, P4)** raises no grounding finding when the two reads disagree, because SPEC Â§6.2 suppresses it. Arithmetic and agreement catch it.
+- **The shared misread (P6)** is invisible to agreement; grounding and arithmetic caught all 15.
+- **Vendor and date** have no planted errors, so their protection is unmeasured.
 ````

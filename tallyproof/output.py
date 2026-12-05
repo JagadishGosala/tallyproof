@@ -21,13 +21,13 @@ _AMOUNT_COLUMNS = ("subtotal", "discount", "service_charge", "tax", "rounding", 
 _BRIEF_FIELDS = ("vendor", "date", "currency", "subtotal", "tax", "total")
 
 RECEIPT_COLUMNS = (
-    "band", "review_reasons", "file", "vendor", "date", "currency", *_AMOUNT_COLUMNS,
+    "review_priority", "band", "review_reasons", "file", "vendor", "date", "currency", *_AMOUNT_COLUMNS,
     "line_item_count", "missing_values", "finding_count", "finding_codes", "duplicate_of", "date_printed",
     "currency_printed", "ocr_lines", "content_size", "sharpness", "contrast", "sha256", "primary_source",
     "second_source",
 )
 LINE_COLUMNS = (
-    "band", "file", "line_no", "description", "quantity", "unit_price", "amount", "grounded", "sha256",
+    "review_priority", "band", "file", "line_no", "description", "quantity", "unit_price", "amount", "grounded", "sha256",
 )
 # Columns holding text that comes from a document, a file name or a service.
 _TEXT_COLUMNS = frozenset(
@@ -38,7 +38,8 @@ _TEXT_COLUMNS = frozenset(
 )
 _FORMULA_STARTS = ("=", "+", "@", "-")
 
-_BAND_RANK = {Band.FAILED: 0, Band.LOW: 1, Band.MEDIUM: 2, Band.HIGH: 3}
+# Also the `review_priority` cell, so a plain ascending sort puts the work first (§8.3, Rev-73).
+_REVIEW_PRIORITY = {Band.FAILED: 1, Band.LOW: 2, Band.MEDIUM: 3, Band.HIGH: 4}
 _SEVERITY_RANK = {Severity.FAIL: 0, Severity.HARD: 1, Severity.SOFT: 2, Severity.INFO: 3}
 _NULL_REASONS = {"not_printed": "not printed", "illegible": "illegible", "partly_legible": "partly legible"}
 
@@ -98,6 +99,7 @@ def _receipt_row(result: DocumentResult) -> dict[str, str]:
     findings = _sorted_findings(result.findings)
     primary = result.evidence.primary if result.evidence else None
     row.update(
+        review_priority=str(_REVIEW_PRIORITY[result.band]),
         band=result.band.value,
         review_reasons=" | ".join(f.message for f in findings),
         file=result.rel_path,
@@ -153,6 +155,7 @@ def _line_rows(result: DocumentResult) -> list[dict[str, str]]:
         return []
     return [
         {
+            "review_priority": str(_REVIEW_PRIORITY[result.band]),
             "band": result.band.value,
             "file": result.rel_path,
             "line_no": str(number),
@@ -182,7 +185,7 @@ def write_csvs(results: list[DocumentResult], out_dir: Path) -> tuple[Path, Path
     """Write both files (§8.3 order) and return their paths. Nothing depends on the time of the run."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    ordered = sorted(results, key=lambda r: (_BAND_RANK[r.band], -len(r.findings), r.rel_path))
+    ordered = sorted(results, key=lambda r: (_REVIEW_PRIORITY[r.band], -len(r.findings), r.rel_path))
     receipts, lines = out_dir / "receipts.csv", out_dir / "line_items.csv"
     _write(receipts, RECEIPT_COLUMNS, [_receipt_row(r) for r in ordered])
     _write(lines, LINE_COLUMNS, [row for r in ordered for row in _line_rows(r)])

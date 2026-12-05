@@ -14,16 +14,16 @@ from tallyproof.money import ParseError, format_amount, parse_amount, parse_quan
 from tallyproof.output import DocumentResult, write_csvs
 
 RECEIPT_COLUMNS = [
-    "band", "review_reasons", "file", "vendor", "date", "currency", "subtotal", "discount", "service_charge",
+    "review_priority", "band", "review_reasons", "file", "vendor", "date", "currency", "subtotal", "discount", "service_charge",
     "tax", "rounding", "total", "line_item_count", "missing_values", "finding_count", "finding_codes",
     "duplicate_of", "date_printed", "currency_printed", "ocr_lines", "content_size", "sharpness", "contrast",
     "sha256", "primary_source", "second_source",
 ]
 LINE_COLUMNS = [
-    "band", "file", "line_no", "description", "quantity", "unit_price", "amount", "grounded", "sha256",
+    "review_priority", "band", "file", "line_no", "description", "quantity", "unit_price", "amount", "grounded", "sha256",
 ]
 AMOUNTS = ("subtotal", "discount", "service_charge", "tax", "rounding", "total")
-VALUE_COLUMNS = RECEIPT_COLUMNS[3:12]
+VALUE_COLUMNS = RECEIPT_COLUMNS[4:13]
 
 
 def read(path):
@@ -51,7 +51,7 @@ def test_headers_encoding_and_empty_run(tmp_path):
 def test_clean_row(tmp_path):
     row, lines = one(tmp_path, case("clean_exclusive"))
     assert row == {
-        "band": "HIGH", "review_reasons": "", "file": "r.png", "vendor": "SANYU STATIONERY SHOP",
+        "review_priority": "4", "band": "HIGH", "review_reasons": "", "file": "r.png", "vendor": "SANYU STATIONERY SHOP",
         "date": "2018-03-05", "currency": "MYR", "subtotal": "11.79", "discount": "", "service_charge": "",
         "tax": "0.71", "rounding": "", "total": "12.50", "line_item_count": "2", "missing_values": "",
         "finding_count": "0", "finding_codes": "", "duplicate_of": "", "date_printed": "05/03/2018",
@@ -291,3 +291,17 @@ def test_dollar_receipt_values(tmp_path):
     evidence = primary_with(currency=cited("$", "L07"), total=cited("$12.50", "L07"), line_items=rows_in)(evidence)
     row, lines = one(tmp_path, evidence)
     assert (row["currency"], row["total"], lines[0]["amount"]) == ("$", "12.50", "3.00")
+
+
+def test_review_priority_makes_a_plain_sort_put_the_work_first(tmp_path):
+    """AC-38 / Rev-73: 1 FAILED, 2 LOW, 3 MEDIUM, 4 HIGH, in both files."""
+    bands = [Band.HIGH, Band.FAILED, Band.MEDIUM, Band.LOW]
+    results = [
+        document_result(case("clean_exclusive"), f"{n}.png", findings=[], band=band) for n, band in enumerate(bands)
+    ]
+    receipts, lines = written(tmp_path, *results)
+    priority = {"FAILED": "1", "LOW": "2", "MEDIUM": "3", "HIGH": "4"}
+    for table in (receipts, lines):
+        assert all(row["review_priority"] == priority[row["band"]] for row in table)
+        assert sorted(table, key=lambda row: int(row["review_priority"])) == table  # already in that order
+    assert [row["review_priority"] for row in receipts] == ["1", "2", "3", "4"]

@@ -1,6 +1,6 @@
 # TallyProof: design
 
-Status: draft v2 (2026-12-05, aligned with SPEC Rev-01–Rev-13). Behaviour is specified in `docs/SPEC.md`; if this document and SPEC disagree, SPEC wins.
+Status: aligned with SPEC Rev-01–Rev-74 and `docs/eval/report.md` (2026-12-06). Behaviour is specified in `docs/SPEC.md`; if this document and SPEC disagree, SPEC wins.
 
 ## 1. Principle
 
@@ -44,7 +44,7 @@ Three consequences shape the whole design:
  └───┬────────┘                                              │
  ┌───▼────────┐                                              │
  │ 8 Output   │◄─────────────────────────────────────────────┘
- └────────────┘  receipts.csv + line_items.csv (FAILED → LOW → MEDIUM → HIGH)
+ └────────────┘  receipts.csv + line_items.csv (FAILED → LOW → MEDIUM → HIGH, review_priority 1–4)
 ```
 
 Steps 1–5 do I/O; steps 6–7 are pure functions; step 8 writes files. Only step 4 and 5 touch models, and only through `tallyproof/extractors/`.
@@ -60,7 +60,7 @@ tallyproof/
   dates.py               printed date text → ISO date, or invalid / ambiguous
   models.py              Pydantic v2 types (OcrLine, Quality, Field, LineItem,
                          TaxSummaryRow, PrimaryExtraction, SecondRead, Finding,
-                         Severity, Band, DocumentResult)
+                         Severity, Band, Evidence)
   parsing.py             raw model text → PrimaryExtraction / SecondRead, or ParseError
   ingest.py              list files, SHA-256, duplicate detection
   preprocess.py          orientation, crop, contrast, resize, quality metrics
@@ -68,8 +68,8 @@ tallyproof/
   cache.py               cache keys, model and OCR record formats, atomic read/write
   prompts/
     __init__.py          registry: prompt name → current version, text
-    primary_v1.md
-    second_v1.md
+    primary_v1.md, primary_v2.md   (v2 is current)
+    second_v1.md, second_v2.md     (v2 is current)
   extractors/
     __init__.py          get_extractor(role, offline) factory
     base.py              Extractor protocol, ExtractionRequest/Response, ExtractionError
@@ -87,10 +87,10 @@ tallyproof/
     completeness.py      missing / illegible / unparseable / unreadable / no evidence
   confidence.py          assign_band(findings, evidence) → Band
   pipeline.py            per-document orchestration, worker pool, offline switch
-  output.py              receipts.csv, line_items.csv
+  output.py              DocumentResult; receipts.csv, line_items.csv
   evaluation/
     golden.py            load/validate eval/golden/*.json, compare with results
-    planted.py           planted mutations P1–P5
+    planted.py           planted mutations P1–P6 (P6: the same misread in both reads)
     synthetic.py         deterministic blank / noise images
     baseline.py          naive "lines = subtotal" check
     report.py            metrics, report.md
@@ -169,11 +169,11 @@ The primary prompt instructs the model to: transcribe exactly what is printed; c
 - A record is written only for a **valid** response. Transport errors, timeouts, error replies and empty or schema-invalid replies are not cached, so the next live run retries them. To force a re-read, the engineer deletes the record by hand.
 - The primary record stores the request metadata: preprocess version, quality metrics, and the exact numbered OCR lines sent. Grounding always uses those stored lines, never a fresh OCR run or the OCR record, so citations stay valid across machines and RapidOCR versions. A cached primary means OCR is not re-run at all.
 - `--offline` uses only `replay`; no subprocess and no network. Every CSV value, finding and band derives from cached records plus pure code; the only clock input (the "date in future" reference date) is the primary record's `created_at`. CSVs contain no run timestamps. Result: identical bytes across runs when the cache covers every document.
-- Records hold no keys, headers or environment values. The cache is committed because it only ever contains responses for public sample and synthetic images.
+- Records hold no keys, headers or environment values. They can contain whatever the model or OCR read, including contact details printed on a receipt; on 2026-12-06 email addresses and one temporary file path were replaced by placeholders in nine records (no extracted value changed). The cache is committed because it only ever contains responses for public sample and synthetic images.
 
 ## 8. Concurrency and usage limits
 
-A thread pool of `PARALLELISM = 2` workers processes documents; each worker runs one document's primary call then its second read, so at most two `claude -p` and two Gemini calls are in flight. Duplicates are resolved before any call. No automatic retry of `claude -p` (usage is limited; a failure becomes a FAILED row and the next run retries it). Gemini HTTP 429 and 503 get one retry after min(server retry delay, `GEMINI_RETRY_MAX_WAIT_S`), then the second read is marked unavailable. OCR uses `OCR_THREADS` threads per engine. Expected live usage: one `claude -p` call per unique sample image (45 minus duplicates), about ten more for `eval --live`, three in spike C0.
+A thread pool of `PARALLELISM = 2` workers processes documents; each worker runs one document's primary call then its second read, so at most two `claude -p` and two Gemini calls are in flight. Duplicates are resolved before any call. No automatic retry of `claude -p` (usage is limited; a failure becomes a FAILED row and the next run retries it). Gemini HTTP 429 and 503 get one retry after min(server retry delay, `GEMINI_RETRY_MAX_WAIT_S`), then the second read is marked unavailable. OCR uses `OCR_THREADS` threads per engine. Live usage: one `claude -p` call per unique image (44 for the 45 samples), 12 for `eval --live` (10 golden, 2 synthetic).
 
 ## 9. Failure handling
 
@@ -209,30 +209,48 @@ Four families of checks plus completeness, each a pure function over `Evidence`,
 |---|---|---|
 | FAILED | Nothing usable; process by hand | any `fail` finding: extraction failed, unreadable, no evidence |
 | LOW | Something is demonstrably wrong or unsupported; check this row | any `hard` finding: totals don't reconcile, reads disagree on total, total ungrounded and unconfirmed, key field illegible, invalid/future date, duplicate of an earlier file, … |
-| HIGH | Key values independently confirmed; spot-check only | OCR available; vendor, date, total grounded; arithmetic reconciles; second read agrees on total and date; no hard or soft finding |
+| HIGH | Vendor, date and total supported by independent evidence; spot-check | OCR available; vendor, date, total grounded; second read agrees on total and date; no hard or soft finding (so no arithmetic check that applies fails, and a vendor the second read names differently blocks it) |
 | MEDIUM | Probably right, but one confirmation is missing; reason given | everything else (always has ≥ 1 soft finding) |
 
 ### Why the band is defensible
 
-1. **Three independent kinds of evidence.**
-   - *Grounding*: a non-LLM engine (RapidOCR) found the value's text at the line the model cited. This catches hallucinated values and values read from the wrong place.
-   - *Arithmetic*: the document's own printed numbers are consistent. A single misread digit almost never preserves both "lines ≈ subtotal" and "subtotal + tax ≈ total", so arithmetic catches misreads that grounding would miss when the primary copied an OCR error.
-   - *Agreement*: a model from a different vendor, given only the image (no OCR, no primary answer), reads the same total and date. This catches errors shared by the primary and OCR (both misreading a faded digit the same way is less likely across a third, independent reader).
-   HIGH requires all three. Each failure mode has at least two detectors, and the evidence sources fail for different reasons.
+1. **Three kinds of evidence that fail for different reasons.**
+   - *Grounding*: a non-LLM engine (RapidOCR) found the value's text at the line the model cited. Aimed at invented values and values read from the wrong place.
+   - *Arithmetic*: the document's own printed numbers are consistent. Aimed at misread, missing or misplaced numbers, but only where the receipt prints numbers that should add up.
+   - *Agreement*: a model from a different vendor, given only the image (no OCR, no primary answer), reads the same total and date. Aimed at errors the primary and the OCR share. It cannot see an error both models make.
+
+   **What catches what, as measured.** Each planted error (§12) was applied to every receipt that is HIGH on the committed cache (15) where it applies. A cell counts the receipts on which that family of checks raised a new `soft` or `hard` finding, as `k/n (≥ x %)`, where x is the 95 % Wilson lower bound of the rate.
+
+   | Planted error | Grounding | Arithmetic | Tax plausibility | Agreement | Dropped from HIGH |
+   |---|---|---|---|---|---|
+   | P1 one digit of the total | 0/15 (≥ 0.0 %) | 15/15 (≥ 79.6 %) | 1/15 (≥ 1.2 %) | 15/15 (≥ 79.6 %) | 15/15 (≥ 79.6 %) |
+   | P2 subtotal and total swapped | 0/4 (≥ 0.0 %) | 4/4 (≥ 51.0 %) | 0/4 (≥ 0.0 %) | 4/4 (≥ 51.0 %) | 4/4 (≥ 51.0 %) |
+   | P3 a line item removed | 0/10 (≥ 0.0 %) | 10/10 (≥ 72.2 %) | 0/10 (≥ 0.0 %) | 0/10 (≥ 0.0 %) | 10/10 (≥ 72.2 %) |
+   | P4 total × 10 | 0/15 (≥ 0.0 %) | 15/15 (≥ 79.6 %) | 1/15 (≥ 1.2 %) | 15/15 (≥ 79.6 %) | 15/15 (≥ 79.6 %) |
+   | P5 tax + 0.10 | 12/12 (≥ 75.8 %) | 3/12 (≥ 8.9 %) | 12/12 (≥ 75.8 %) | 0/12 (≥ 0.0 %) | 12/12 (≥ 75.8 %) |
+   | P6 same wrong total in both reads | 15/15 (≥ 79.6 %) | 15/15 (≥ 79.6 %) | 1/15 (≥ 1.2 %) | 0/15 (≥ 0.0 %) | 15/15 (≥ 79.6 %) |
+
+   - **P3 has one detector, arithmetic.** Where there is nothing to add up it goes unnoticed, as happened on one live read whose line amounts could not be parsed.
+   - **Grounding shows 0 for P1, P2 and P4** because no grounding finding is raised on a total when the two reads disagree (SPEC §6.2); the disagreement is reported instead.
+   - **P6, the shared misread, is invisible to agreement.** Grounding and arithmetic both caught it on all 15. It ended LOW because of arithmetic; on a receipt with nothing to add up, grounding alone gives MEDIUM. The test assumes the OCR still reads the right total: if OCR made the same misread, only arithmetic would remain.
+   - No planted error changes the vendor or date, so nothing here measures how well those are protected.
+
    **What grounding gates, and why (SPEC Rev-62–Rev-64).** Only an ungrounded vendor, date, subtotal, tax or total (and service charge) keeps a document out of HIGH: these are what a reviewer books, and what a wrong read would cost. OCR misses on line items, tax-summary tables, tax rate, discount, currency marker, paid, change and rounding are common on these receipts (dropped decimal points, `@` read as `0`) and are reported as `info`: they stay visible in `review_reasons` and in the `grounded` column of `line_items.csv`, and the arithmetic checks still use them. The consequence, stated plainly: **HIGH vouches for vendor, date and total, not for line items or the minor fields.** A reviewer who needs line detail must check the `grounded` flag. The rule was changed after seeing the 45-image run, so the golden-set precision figures were not obtained blind to it.
 
 2. **Rule-based and explainable.** Every non-HIGH row lists the findings that kept it from HIGH in words a finance reviewer can act on. No opaque score, no model self-assessment.
-3. **Measured, not asserted.** The meaning "HIGH ⇒ key values right" is tested against a person-verified golden set (per-band precision with counts, e.g. "7/7"), against planted errors (detection rate per mutation type) and against clean receipts (false-flag rate, compared with a naive "lines = subtotal" rule). Grounding rules were revised after a first run on the sample set (Rev-52, Rev-58, Rev-60, Rev-62, Rev-63, Rev-64); tolerances live in `config.py`; changing them is a visible, reviewable diff whose effect the eval report shows.
+3. **Measured, not asserted.** "HIGH ⇒ key values right" is tested against a person-verified golden set of 10 receipts. On the committed cache: HIGH 4/4 (100 %), 95% lower bound 51.0 %; MEDIUM 6/6 (100 %), 95% lower bound 61.0 %; clean receipts in LOW or FAILED 0/10 (0 %), 95% lower bound 0.0 %; the naive "lines = subtotal" rule would flag 6/10 (60 %), 95% lower bound 31.3 %. Grounding rules were revised after a first run on the sample set (Rev-52, Rev-55–58, Rev-60, Rev-62–64), so these are not blind figures; tolerances live in `config.py`; changing them is a visible, reviewable diff whose effect the eval report shows.
 
-Limitations, stated plainly: the golden set is small (~10), so precision is reported as counts, not a confidence interval; grounding proves "the OCR saw this text on that line", not that the printed value is right; a receipt with no line items, subtotal or tax (parking ticket) can be HIGH on grounding and agreement alone (accepted, SPEC Rev-11).
+Limitations, stated plainly: the golden set is small and has no wrong vendor, date or total, so it cannot show that HIGH is more reliable than MEDIUM; 11 of the 15 HIGH rows have no label; grounding proves "the OCR saw this text on that line", not that the printed value is right; the second read need not return a vendor; a receipt with no line items, subtotal or tax (parking ticket) can be HIGH on grounding and agreement alone (accepted, SPEC Rev-11).
 
 ## 12. Evaluation design
 
-- **Golden set**: ~10 sample receipts in `eval/golden/<stem>.json`, labelled (Claude may draft, `labelled_by: "claude-draft"`) and checked value by value against the image by a person (`verified_by`), chosen to cover tax-exclusive, tax-inclusive, zero-rated mix, 0 % GST period, rounding, service charge, member discount, weighed item, credit note and parking ticket.
-- **Regression (pytest, offline)**: replays cached responses for the golden receipts through the deterministic pipeline; asserts the targets: 100 % of HIGH receipts have vendor, date and total correct, and at most 1 clean receipt lands in LOW/FAILED. Per-field accuracy is reported, not asserted.
-- **Planted errors**: P1 digit change in total, P2 swapped subtotal/total, P3 dropped line item, P4 decimal shift in total, P5 changed tax, applied to the cached primary extraction (OCR and second read unchanged, simulating a primary misread), and P6, the same digit of the total misread by both reads (only grounding and arithmetic can catch it; reported, no target). Plus synthetic blank and noise images run through the whole pipeline. Detection = band LOW or FAILED.
+- **Golden set**: 10 sample receipts in `eval/golden/<stem>.json`, labelled (Claude may draft, `labelled_by: "claude-draft"`) and checked value by value against the image by a person (`verified_by`), chosen to cover the layouts in the sample set.
+- **Figures**: every precision and accuracy figure in the report is `k/n (p %)` with the 95 % Wilson lower bound (Rev-65); `n` = 0 prints "not measured".
+- **Regression (pytest, offline)**: replays cached responses for the golden receipts through the deterministic pipeline; asserts the targets: every HIGH receipt has vendor, date and total correct, and at most 1 clean receipt lands in LOW/FAILED. Per-field accuracy is reported, not asserted.
+- **Planted errors**: P1 digit change in total, P2 swapped subtotal/total, P3 dropped line item, P4 decimal shift in total, P5 changed tax, each applied to the cached primary extraction (OCR and second read unchanged, simulating a primary misread), and P6, the P1 change made to both reads (OCR unchanged; reported, no target). Detected = band LOW or FAILED; P1–P4 must be detected and P5 flagged wherever they apply. Plus synthetic blank and noise images through the whole pipeline.
+- **Result of P6**: on the golden receipts it applies to, detected 10/10 (100 %), 95% lower bound 72.2 %; on the HIGH receipts, dropped from HIGH 15/15 (100 %), 95% lower bound 79.6 %. On one live run it was detected 8/9 (88.9 %), 95% lower bound 56.5 %.
 - **Naive baseline**: how many clean golden receipts a "lines = subtotal" check would flag, next to our false-flag count.
-- **`eval --live`**: re-reads the golden receipts and synthetic images with the live backends, writing responses to a separate run folder (not `cache/`), and reports the same metrics.
+- **`eval --live`**: re-reads the golden receipts and synthetic images with the live backends and writes both the responses and that run's report into `out/eval-live/live-<ts>/` (Rev-70, Rev-74); `cache/` and `docs/eval/report.md` are untouched. One such run is summarised in `docs/eval/live_check.md`: same band on 9/10 (90 %), 95% lower bound 59.6 %; P3 detected 5/6 (83.3 %), 95% lower bound 43.6 %, below its target.
 
 ## 13. Key decisions and alternatives
 
@@ -241,7 +259,7 @@ Limitations, stated plainly: the golden set is small (~10), so precision is repo
 | Image **and** numbered OCR lines to the primary; cite line ids | Vision-only extraction without OCR | No way to check *where* a value came from; hallucinated values are caught only by arithmetic/agreement; reviewers get no pointer to the source line |
 | | OCR-only + text-only model | OCR misreads on faded thermal slips become uncorrectable; layout cues (columns, totals block) are lost; grounding against the same OCR the model read from would be circular |
 | Rule-based bands from findings | Model self-reported confidence | Uncalibrated, not reproducible, not explainable to a reviewer, and the model that made the error is the one rating it |
-| | Learned score (e.g. logistic regression over features) | ~10 labelled receipts is far too few to fit or validate; rules are explainable and testable |
+| | Learned score (e.g. logistic regression over features) | 10 labelled receipts is far too few to fit or validate; rules are explainable and testable |
 | Gemini Flash (image only) as second read | A second Claude model (e.g. Haiku/Opus) | Same vendor and training lineage → correlated errors, so agreement is weaker evidence; also draws on the same limited Claude plan |
 | | Same model sampled twice / majority vote | Correlated errors, doubles the limited `claude -p` calls |
 | | Giving the second reader the OCR or the primary answer | Anchors it; agreement would no longer be independent |
@@ -251,7 +269,7 @@ Limitations, stated plainly: the golden set is small (~10), so precision is repo
 | Cache keyed by content hash + prompt version + backend-model; OCR lines stored in the record | Cache by file path; re-run OCR on replay | Paths change; OCR output can differ across machines/versions and would break citations |
 | `Decimal` and printed-text transport | Floats; model returns numbers | Rounding errors in reconciliation; model-side number parsing hides what was printed |
 | CSV (UTF-8 BOM) as the interface | XLSX, web UI | Brief makes CSV the interface; BOM makes Excel on Windows read UTF-8 correctly; UI is out of scope |
-| Day-first date parsing (config) | Flag every date with day and month ≤ 12 as ambiguous | Samples are Malaysian (DD/MM); flagging ~40 % of clean receipts would drown reviewers |
+| Day-first date parsing (config) | Flag every date with day and month ≤ 12 as ambiguous | Samples are Malaysian (DD/MM); flagging all of them would send many clean receipts to review |
 
 ## 14. Risks
 
@@ -261,10 +279,10 @@ Limitations, stated plainly: the golden set is small (~10), so precision is repo
 | Claude plan usage limits | Live runs stall | Cache-first, duplicates resolved before calls, parallelism 2, no automatic retries, offline replay for all tests |
 | Gemini free-tier quotas, model renames, free-tier data use terms | Second read unavailable → rows capped at MEDIUM (FAILED if OCR also yields nothing) | Model id in config (fixed in C0); 429 handling; only public images go to the free tier (README) |
 | RapidOCR weak on faded thermal paper | More ungrounded values → more MEDIUM | Preprocessing (crop, contrast); OCR is evidence, not a requirement; measured in eval |
-| Primary copies an OCR misread and cites it | Wrong value passes grounding | Arithmetic and image-only second read are independent of the OCR |
+| Primary copies an OCR misread and cites it | Wrong value passes grounding | Arithmetic and the image-only second read do not depend on the OCR; where there is nothing to add up, only the second read remains |
 | **Known limitation:** on A4 scans, scanner marks are kept inside the crop (in spike C0 sample X51005361923 the receipt paper fills only about 43 % of the prepared image, estimated by eye) | The receipt gets fewer pixels, mainly after downscaling to 2,576 px; blank margin and marks are sent to both models | Accepted for v1: key fields were read correctly on that sample in the live smoke; sharpness and content size are recorded; unreadable results surface as LOW/FAILED |
 | Very tall receipts become illegible at 2,576 px | Misreads / unreadable | Caught as LOW/FAILED by the checks; quality metrics recorded to spot it; tiling deferred to the cut list |
-| Small golden set | Precision estimates are coarse | Report counts; planted errors and false-flag rate add evidence |
+| Small golden set | Precision estimates are coarse | Report counts with Wilson 95 % lower bounds; planted errors and the false-flag count add evidence |
 | Claude-drafted golden labels repeat a Claude misread and anchor the verifier | HIGH precision overstated | A person checks every value against the image and signs `verified_by`; loader rejects unverified files; disagreements noted in `notes` |
 | Tolerances too strict or too loose | False flags or missed errors | All in `config.py`; eval report shows effect; changes go through SPEC revisions |
 | Text on a receipt acting as a prompt injection | Model output manipulated | Read tool only, no other tools; schema-validated output; code judges every value |

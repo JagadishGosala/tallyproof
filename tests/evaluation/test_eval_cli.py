@@ -141,22 +141,28 @@ def digest(folder):
     return h.hexdigest()
 
 
-def test_live_writes_its_own_cache(mini, monkeypatch):
-    """AC-45: every golden and synthetic image is read again; CACHE_DIR is unchanged."""
+def test_live_writes_its_own_cache(mini, monkeypatch, capsys):
+    """AC-45: every image is read again; CACHE_DIR and the committed report folder are untouched."""
+    committed = mini / "docs-eval"
+    committed.mkdir()
+    (committed / "report.md").write_text("committed report", encoding="utf-8")
+    monkeypatch.setattr(config, "EVAL_REPORT_DIR", committed)
     answers = {sha256_of(config.SAMPLES_DIR / name): layout for name, layout in E2E_CASES.items()}
     answers |= {sha256_of(config.SYNTHETIC_DIR / name): "blank_page" for name in ("blank.png", "noise.png")}
     primary, second = FakeBackend("primary", answers), FakeBackend("second", answers)
     monkeypatch.setattr("tallyproof.extractors._live", lambda backend: primary if backend == "claude-code" else second)
     monkeypatch.setattr("tallyproof.pipeline.RapidOcrEngine", lambda: FakeOcr(e2e_ocr_items()))
-    before = digest(config.CACHE_DIR)
+    before, committed_before = digest(config.CACHE_DIR), digest(committed)
 
-    text = report(mini, "--live")
+    assert main(["eval", "--live"]) == 0
 
+    (run,) = (mini / "eval-live").glob("live-*")
+    text = (run / "report.md").read_text(encoding="utf-8")
+    assert capsys.readouterr().out.strip().endswith(f"{run.name}/report.md")
+    assert digest(committed) == committed_before
     assert digest(config.CACHE_DIR) == before
     assert sorted(r.sha256 for r in primary.requests) == sorted(answers)
     assert sorted(r.sha256 for r in second.requests) == sorted(answers)
-    assert not list((mini / "out").glob("live-*"))  # only the report goes to the report folder
-    (run,) = (mini / "eval-live").glob("live-*")
     assert re.fullmatch(r"live-\d{8}T\d{6}Z", run.name)
     assert len(list((run / "cache").glob("*__primary-*"))) == len(answers)
     assert run.name in section(text, 1)
@@ -242,3 +248,11 @@ def test_published_csvs_are_committed_byte_for_byte():
     assert "results/*.csv -text" in attributes.splitlines()
     readme = (config.PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
     assert "results/receipts.csv" in readme and "results/line_items.csv" in readme
+
+
+def test_live_takes_no_output_folder(mini, capsys):
+    """Rev-74: a live report cannot be aimed at the committed one."""
+    with pytest.raises(SystemExit) as exit_info:
+        main(["eval", "--live", "--out", str(mini / "out")])
+    assert exit_info.value.code == 2
+    assert not (mini / "eval-live").exists()

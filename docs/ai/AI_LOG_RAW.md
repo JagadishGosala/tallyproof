@@ -523,3 +523,31 @@
   - Showed the committed-cache count next to the live one, as for P3.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-06 00:30 — Batch F: README and traceability (F1, F2)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "README.md is written for a finance-ops user and a reviewing engineer" / "Then finalise TRACEABILITY: every REQ row has a Result from a real pytest run or is marked cut/manual with a reason."
+- **What you produced:** `README.md` (rewritten), `docs/TRACEABILITY.md` (all 54 REQ rows: per-file pytest lines; REQ-16/51/53 manual; REQ-54 cut; header rewritten). No code changes, no model calls. Quickstart run in a fresh local clone without keys: CSVs equal to `results/`, 1068 passed. Tests: 1068 passed before and after.
+- **Uncertainties / assumptions you made:**
+  - Described HIGH as SPEC §7 has it: the second read need not return a vendor, and a receipt with nothing to add up can be HIGH.
+  - The mermaid diagram was not rendered.
+  - Replaced the run history in the TRACEABILITY header with a pointer to this log.
+  - The live smoke result in REQ-11/14 predates the v2 prompts.
+  - `transcripts/` (tracked, pushed) contains the owner's email address; not edited.
+  - `docs/DESIGN.md` has statements that are out of date; it is not in batch F's files.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-06 00:47 — Final fixes: privacy, review_priority (Rev-73), live report location (Rev-74), docs
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Privacy: remove transcripts/ from the repo" / "New first CSV column `review_priority`" / "`eval --live` writes its report.md inside its own out/eval-live/live-<ts>/ folder and never touches docs/eval/"
+- **What you produced:** `.claude/hooks/log_interaction.py` (redaction), `tests/test_log_hook.py` (new), `.gitignore`, `transcripts/` untracked with `git rm --cached` (staged); `docs/ai/INTERACTIONS.md` redacted (18 lines) as requested; 9 `cache/` records edited (merchant emails and one temp path replaced); `tallyproof/output.py`, `cli.py`, `evaluation/report.py`; `tests/test_output.py`, `test_eval_cli.py`, `test_scaffold.py` (fixture path); `docs/SPEC.md` (Rev-23–29 accepted, Rev-73, Rev-74), `docs/DESIGN.md`, `docs/TRACEABILITY.md`, `README.md`, `results/*.csv`. Tests: 1068 before; failing run 23 failed, 126 passed on the four files; 1088 passed after. No model calls.
+- **Uncertainties / assumptions you made:**
+  - Edited cache records: needed for the zero-hit scan; the results are unchanged apart from the new column.
+  - The hook also redacts email addresses and the transcript copy.
+  - `eval --live` with `--out` is now a usage error.
+  - The scan covers files git tracks or would add, excluding `data/`; ignored local files are not covered.
+  - Changed a test fixture path in `test_scaffold.py` so it does not match the scan.
+  - Git history still holds the earlier transcript, log and cache content.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)

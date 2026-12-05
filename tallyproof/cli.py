@@ -29,8 +29,11 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--offline", action="store_true", help="use cached model responses only")
 
     ev = sub.add_parser("eval", help="evaluate against the golden set and synthetic images")
-    ev.add_argument("--live", action="store_true", help="re-read golden images with the live models")
-    ev.add_argument("--out", type=Path, metavar="OUT_DIR", help="report folder (default: docs/eval)")
+    where = ev.add_mutually_exclusive_group()  # a live report stays in its run folder (Rev-74)
+    where.add_argument(
+        "--live", action="store_true", help="re-read golden images with the live models; report goes to the run folder"
+    )
+    where.add_argument("--out", type=Path, metavar="OUT_DIR", help="report folder (default: docs/eval)")
     return parser
 
 
@@ -68,7 +71,8 @@ def _eval(out_dir: Path | None, live: bool) -> int:
     from tallyproof.evaluation.golden import GoldenError
     from tallyproof.evaluation.report import evaluate
 
-    out_dir = config.EVAL_REPORT_DIR if out_dir is None else out_dir
+    if out_dir is None and not live:
+        out_dir = config.EVAL_REPORT_DIR
     try:
         report = evaluate(out_dir, live=live)
     except GoldenError as exc:
