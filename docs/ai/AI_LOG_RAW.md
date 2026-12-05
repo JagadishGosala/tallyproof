@@ -1,0 +1,36 @@
+# AI usage log
+
+### 2026-12-05 19:42 — Design documents (DESIGN, SPEC, TASKS, TRACEABILITY)
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), new session
+- **Prompt excerpt:** "We're starting TallyProof. This session produces the design documents only. Do NOT write any code." / "Every requirement in PRODUCT_BRIEF.md must map to at least one REQ and AC. Don't add scope beyond the above; put anything you think is missing under Open questions."
+- **What you produced:** Created `docs/DESIGN.md` (pipeline, module layout, Extractor interface, caching, failure handling, band rationale, decisions/alternatives, risks), `docs/SPEC.md` (59 REQs incl. 5 cut-list REQs, data model, findings tables, band rules, CSV contracts, golden format, CLI, 65 ACs, 15 open questions), `docs/TASKS.md` (batches A–F, 37 tasks incl. spike C0 and cut-list tasks, usage budget ≤ 64 `claude -p` calls), `docs/TRACEABILITY.md` (REQ table + product-brief coverage table). No code written; no tests exist (0 before / 0 after). Read `claude --help` (v2.1.274) to confirm flag names; no model calls made.
+- **Uncertainties / assumptions you made:**
+  - Added `NO_EVIDENCE` FAILED rule (withhold values when no key value is grounded or confirmed) to satisfy "blank/noise never contains invented values" (OQ-01).
+  - Added a `fail`/`hard`/`soft`/`info` severity scale; duplicates are `info` (OQ-02).
+  - Currency not printed → soft finding and empty cell, no default (OQ-03).
+  - Primary prompt also asks for discount, service charge, rounding, paid, change, tax rate and tax-summary rows, needed for the arithmetic/tax checks in the brief.
+  - OCR lines and quality metrics stored inside the primary cache record so offline replay needs no OCR; failed transport calls not cached; invalid outputs cached.
+  - "Date in future" reference date = primary record's `created_at` (keeps offline output stable).
+  - `eval --live` writes to a separate folder and leaves `cache/` unchanged (OQ-07).
+  - `.pdf` files get a FAILED row (OQ-15); added audit columns (sha256, sources, quality metrics) to receipts.csv.
+  - `samples/receipts/` is not in the repo yet, so ACs use hand-written fixtures; sample file names pending (OQ-11).
+  - Gemini model id, RapidOCR behaviour on Windows and exact `claude -p` invocation left to spike C0.
+- **Verification:** Reviewed the spec and tasks files
+- **Corrections:** Remove some items from scope and restrict to what's required. answered some open questions
+
+### 2026-12-05 20:03 — Design review changes (SPEC v2, Rev-01–Rev-13)
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), continued session
+- **Prompt excerpt:** "Reviewed DESIGN/SPEC/TASKS. Direction is right, but scope is too big for an MVP." / "NO_EVIDENCE must apply even when the second read is unavailable. An invented value on a noise image must never show up as LOW." / "Record every change in SPEC §Revisions, update TRACEABILITY, add an AI log entry, then give me the new REQ/AC/task counts."
+- **What you produced:** Rewrote `docs/SPEC.md` (draft v2: 54 REQs incl. 1 cut-list REQ, 54 ACs incl. 3 review and 1 manual, all open questions resolved, Revisions Rev-01–Rev-13), `docs/TASKS.md` (20 tasks + 1 human labelling step, ≤ 4 per batch), `docs/TRACEABILITY.md` (renumbered REQ table and brief coverage); edited `docs/DESIGN.md` to match (deferred items, NO_EVIDENCE, duplicates, targets, cut list). Was 59 REQs / 65 ACs / 37 tasks. No code; 0 tests before / 0 after.
+- **Uncertainties / assumptions you made:**
+  - Renumbered REQ/AC ids (no code or tests referenced them yet) instead of leaving gaps.
+  - Kept REQ-16 (model access via extractors), REQ-51 (constants in config) and REQ-53 (README) as requirements checked by human review, since their tests were dropped.
+  - Replaced the timing concurrency test with an executor-factory check of `max_workers` (AC-11) instead of dropping REQ-12's test entirely.
+  - Expected-CSV fixture files replaced by cell assertions plus run-to-run byte identity.
+  - Duplicate of a FAILED original stays FAILED (fail outranks hard); duplicate rows in receipts.csv still show the original's values.
+  - `info` severity kept but no v1 code uses it.
+  - Kept `PLANTED_MIN_DETECTION` (P1–P4 detected 100 %, P5 flagged 100 %) since the review did not change it; dropped `eval/baseline.json` field-accuracy floors as the simplest reading of the new targets.
+  - "Simplest option" choices: HIGH allowed without applicable arithmetic; no free-tier code guard; no blank-image call skipping; quality metrics not in band; keep {0, 6} tax rates; no service-charge check; keep FAILED row for PDFs.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+

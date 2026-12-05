@@ -1,0 +1,88 @@
+# TallyProof: traceability
+
+Updated for SPEC draft v2 (Rev-01–Rev-13; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
+
+All fixtures come from `tests/builders.py`. Implementation paths are under `tallyproof/` unless they start with `tests/`, `eval/` or are repo-root files.
+
+## 1. Requirements
+
+| REQ | Summary | Implementation (planned) | ACs · tests (planned) | Result | Evidence |
+|---|---|---|---|---|---|
+| REQ-01 | List input files; pdf → FAILED row; others skipped | `ingest.py`, `pipeline.py` | AC-01 · `tests/test_ingest.py`, `tests/test_pipeline.py` | | |
+| REQ-02 | SHA-256 per document | `ingest.py`, `output.py` | AC-02 · `tests/test_ingest.py` | | |
+| REQ-03 | Exact duplicate: no model call, `DUPLICATE` hard (LOW), no line-item rows | `ingest.py`, `pipeline.py`, `validate/findings.py` | AC-02 · `tests/test_ingest.py`, `tests/test_pipeline.py` | | |
+| REQ-04 | Orientation, crop, contrast, ≤ 2,576 px | `preprocess.py` | AC-03 · `tests/test_preprocess.py` | | |
+| REQ-05 | Quality metrics recorded | `preprocess.py`, `output.py` | AC-04 · `tests/test_preprocess.py` | | |
+| REQ-06 | Undecodable image → FAILED, no call | `preprocess.py`, `pipeline.py` | AC-05 · `tests/test_pipeline.py` | | |
+| REQ-07 | OCR lines filtered, sorted, numbered | `ocr.py` | AC-06 · `tests/test_ocr.py` | | |
+| REQ-08 | OCR failure → continue, `OCR_UNAVAILABLE` | `ocr.py`, `pipeline.py`, `validate/grounding.py` | AC-07 · `tests/test_ocr.py`, `tests/test_pipeline.py` | | |
+| REQ-09 | Primary request: image + numbered lines + prompt + schema | `pipeline.py`, `prompts/primary_v1.md` | AC-08 · `tests/test_pipeline.py` | | |
+| REQ-10 | Primary response validity (schema, text/reason invariant) | `models.py`, `parsing.py` | AC-09 · `tests/test_models.py` | | |
+| REQ-11 | `claude -p` subprocess contract | `extractors/claude_code.py`, `config.py` | AC-10 · `tests/extractors/test_claude_code.py` | | |
+| REQ-12 | Worker pool of `PARALLELISM` workers | `pipeline.py` | AC-11 · `tests/test_pipeline.py` | | |
+| REQ-13 | Primary failure → FAILED row, run continues | `pipeline.py`, `extractors/claude_code.py` | AC-12 · `tests/extractors/test_claude_code.py`, `tests/test_pipeline.py` | | |
+| REQ-14 | Second read: image only, six fields | `extractors/gemini.py`, `pipeline.py`, `prompts/second_v1.md` | AC-08 · `tests/extractors/test_gemini.py`, `tests/test_pipeline.py` | | |
+| REQ-15 | Second read unavailable → soft finding, continue | `extractors/gemini.py`, `validate/agreement.py` | AC-13, AC-28 · `tests/extractors/test_gemini.py`, `tests/validate/test_agreement.py` | | |
+| REQ-16 | (review) Model access only via `extractors/` | `extractors/` | AC-14 · code review (batches C, D) | | |
+| REQ-17 | Cache record written for every completed response | `cache.py`, `extractors/cached.py` | AC-15 · `tests/extractors/test_cache.py`, `tests/test_pipeline.py` | | |
+| REQ-18 | Cache-first; stored OCR lines reused | `extractors/cached.py`, `pipeline.py` | AC-16 · `tests/extractors/test_cache.py`, `tests/test_pipeline.py` | | |
+| REQ-19 | `--offline`: replay only, misses → FAILED / unavailable | `extractors/replay.py`, `pipeline.py`, `cli.py` | AC-17 · `tests/test_pipeline.py` | | |
+| REQ-20 | Byte-identical CSVs from a full cache | `output.py`, `pipeline.py` | AC-18, AC-53 · `tests/test_pipeline.py`, manual D3 | | |
+| REQ-21 | Versioned prompts in key and CSV | `prompts/__init__.py`, `cache.py`, `output.py` | AC-19 · `tests/extractors/test_cache.py`, `tests/test_pipeline.py` | | |
+| REQ-22 | Keys only from env; never in cache/logs/outputs | `config.py`, `extractors/*` | AC-15 · `tests/test_pipeline.py` | | |
+| REQ-23 | `validate` pure; finding structure | `validate/__init__.py`, `validate/findings.py` | AC-20 · `tests/validate/test_purity.py` | | |
+| REQ-24 | Grounding rules | `validate/grounding.py` | AC-21, AC-22 · `tests/validate/test_grounding.py`, `tests/validate/test_cases.py` | | |
+| REQ-25 | Arithmetic rules (incl. tax-inclusive line amounts) | `validate/arithmetic.py` | AC-23, AC-24 · `tests/validate/test_arithmetic.py`, `tests/validate/test_cases.py` | | |
+| REQ-26 | Tax plausibility | `validate/plausibility.py` | AC-25 · `tests/validate/test_plausibility.py` | | |
+| REQ-27 | Currency plausibility; printed evidence only, no default | `validate/plausibility.py`, `output.py` | AC-26 · `tests/validate/test_plausibility.py`, `tests/test_output.py` | | |
+| REQ-28 | Date parse / invalid / ambiguous / future | `dates.py`, `validate/plausibility.py` | AC-27 · `tests/test_dates.py`, `tests/validate/test_plausibility.py` | | |
+| REQ-29 | Agreement with second read | `validate/agreement.py` | AC-22, AC-28 · `tests/validate/test_agreement.py` | | |
+| REQ-30 | Missing / illegible / unparseable findings | `validate/completeness.py` | AC-29 · `tests/validate/test_completeness.py` | | |
+| REQ-31 | Never invent: cells only from parsed printed text | `output.py`, `validate/completeness.py` | AC-30 · `tests/validate/test_cases.py`, `tests/test_output.py` | | |
+| REQ-32 | FAILED: extraction failed, unreadable, no evidence | `validate/completeness.py`, `pipeline.py`, `output.py` | AC-31, AC-05, AC-12 · `tests/validate/test_completeness.py`, `tests/test_pipeline.py` | | |
+| REQ-33 | No model self-confidence | `models.py`, `confidence.py` | AC-32 · `tests/test_models.py`, `tests/test_confidence.py` | | |
+| REQ-34 | Band rules (§7) | `confidence.py` | AC-33, AC-35 · `tests/test_confidence.py`, `tests/validate/test_cases.py` | | |
+| REQ-35 | Every non-HIGH band explained by a finding | `confidence.py`, `validate/` | AC-34 · `tests/test_confidence.py` | | |
+| REQ-36 | `receipts.csv`: one row per document, §8.1 columns | `output.py` | AC-01, AC-36 · `tests/test_output.py`, `tests/test_pipeline.py` | | |
+| REQ-37 | `line_items.csv`: §8.2 columns; no FAILED or duplicate rows | `output.py` | AC-02, AC-36 · `tests/test_output.py`, `tests/test_pipeline.py` | | |
+| REQ-38 | Sort FAILED → LOW → MEDIUM → HIGH, findings, file | `output.py` | AC-38 · `tests/test_output.py` | | |
+| REQ-39 | UTF-8 BOM, CRLF, ISO dates, empty never 0 | `output.py`, `money.py` | AC-37 · `tests/test_output.py` | | |
+| REQ-40 | Plain-English `review_reasons`, `missing_values` | `output.py`, `validate/findings.py` | AC-39, AC-26, AC-29 · `tests/test_output.py` | | |
+| REQ-41 | `run` CLI, stdout/stderr, exit codes | `cli.py` | AC-40 · `tests/test_cli.py` | | |
+| REQ-42 | `eval` CLI | `cli.py`, `evaluation/report.py` | AC-41 · `tests/evaluation/test_eval_cli.py` | | |
+| REQ-43 | Golden file format and validation | `evaluation/golden.py` | AC-42 · `tests/evaluation/test_golden.py` | | |
+| REQ-44 | Golden regression: HIGH precision 100 %, ≤ 1 clean false flag | `tests/test_golden_regression.py`, `config.py` | AC-43 · `tests/test_golden_regression.py` | | |
+| REQ-45 | Per-field accuracy, per-band precision (reported) | `evaluation/golden.py`, `evaluation/report.py` | AC-41, AC-44 · `tests/evaluation/test_golden.py` | | |
+| REQ-46 | `eval --live` writes to a separate folder | `cli.py`, `evaluation/report.py` | AC-45 · `tests/evaluation/test_eval_cli.py` | | |
+| REQ-47 | Planted mutations P1–P5 and detection rates | `evaluation/planted.py` | AC-46 · `tests/evaluation/test_planted.py`, `tests/test_golden_regression.py` | | |
+| REQ-48 | Blank / noise → FAILED or LOW, no values | `evaluation/synthetic.py`, `validate/completeness.py` | AC-31, AC-47 · `tests/validate/test_completeness.py`, `tests/test_golden_regression.py` | | |
+| REQ-49 | Naive "lines = subtotal" baseline vs false flags | `evaluation/baseline.py` | AC-48 · `tests/evaluation/test_baseline.py` | | |
+| REQ-50 | Money is `Decimal` via `money.py` | `money.py` | AC-49 · `tests/test_money.py` | | |
+| REQ-51 | (review) Constants only in `config.py` | `config.py` | AC-50 · code review | | |
+| REQ-52 | Tests offline; `live` marker deselected | `tests/conftest.py`, `pyproject.toml` | AC-51 · `tests/test_scaffold.py` | | |
+| REQ-53 | (review) README incl. reviewer guide and privacy | `README.md` | AC-52 · human check | | |
+| REQ-54 | [CUT-1] `CHANGE_MISMATCH` | `validate/arithmetic.py` | AC-54 · `tests/validate/test_arithmetic.py` | | |
+
+Deferred to the cut list (SPEC Rev-01), no REQ: static HTML report, `anthropic` backend, tall-image tiling, date-aware tax regimes.
+
+## 2. Product brief coverage
+
+| Brief item | REQs | ACs |
+|---|---|---|
+| Must 1: extract vendor, date, line items, subtotal, tax, total, currency from a folder of images | REQ-01, REQ-09–REQ-14, REQ-36, REQ-37 | AC-01, AC-08, AC-09, AC-36 |
+| Must 2: deterministic self-validation (lines → subtotal, subtotal + tax → total, currency plausible, date real) | REQ-23–REQ-30 | AC-20–AC-29 |
+| Must 3: defined, measured confidence band; flag failed, ambiguous, unreadable | REQ-28, REQ-32, REQ-34, REQ-35, REQ-44, REQ-45 | AC-27, AC-31, AC-33–AC-35, AC-43, AC-44 |
+| Must 4: CSV sortable by confidence, worked from the top, plus line-items CSV | REQ-36–REQ-40 | AC-36–AC-39 |
+| Must 5: never invent; empty cell with reason; unprocessable document still gets a FAILED row at the top | REQ-06, REQ-13, REQ-31, REQ-32, REQ-38, REQ-40 | AC-05, AC-12, AC-26, AC-29, AC-30, AC-31, AC-38 |
+| Must 6: detect exact duplicates | REQ-02, REQ-03, REQ-37 | AC-02 |
+| Reviewers: plain-English flags with the numbers | REQ-23, REQ-40 | AC-24, AC-39 |
+| Engineer: one command, repeatable, auditable | REQ-17, REQ-20, REQ-21, REQ-36 (sha256, source columns), REQ-41 | AC-15, AC-18, AC-19, AC-40, AC-53 |
+| Good 1: HIGH ⇒ key values right, measured per band on a hand-checked set | REQ-44, REQ-45 | AC-43, AC-44 |
+| Good 2: planted errors caught (digit, swap, dropped line, blank/noise) | REQ-47, REQ-48 | AC-31, AC-46, AC-47 |
+| Good 3: clean receipts not drowned in false flags | REQ-44 (≤ 1 false flag), REQ-49, REQ-28 (day-first dates) | AC-23, AC-43, AC-48 |
+| Good 4: identical spreadsheet from saved responses, no accounts or keys | REQ-18, REQ-19, REQ-20 | AC-16, AC-17, AC-18, AC-53 |
+| Constraint: Windows laptop, Python | REQ-52 (A-07) | AC-51 |
+| Constraint: Claude Code CLI + Gemini free tier now; paid Anthropic API later | REQ-11, REQ-14, REQ-16 (Anthropic backend deferred, Rev-01) | AC-10, AC-13, AC-14 |
+| Constraint: no private documents through free-tier services | REQ-53 (A-08) | AC-52 |
+| Constraint: focused MVP with a cut list | TASKS cut list; REQ-54 `[CUT-1]` | AC-54 |
+| Nice-to-have: static HTML view of flagged rows | deferred to the cut list (Rev-01) | — |
