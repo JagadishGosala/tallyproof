@@ -106,3 +106,33 @@ def test_vendor_agreement_is_not_a_high_condition():
     evidence = second_with(vendor="SOMEONE ELSE")(case("clean_exclusive"))
     assert assign_band([], evidence) == Band.HIGH
     assert assign_band(validate(evidence), evidence) == Band.MEDIUM
+
+
+@pytest.mark.parametrize(
+    "name", ["line_item_not_grounded", "many_items_not_grounded", "tax_summary_not_grounded"]
+)
+def test_minor_grounding_does_not_block_high(name):
+    """Rev-63."""
+    evidence = case(name)
+    findings = validate(evidence)
+    assert [f.severity for f in findings] == [Severity.INFO]
+    assert assign_band(findings, evidence) == Band.HIGH
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "band"),
+    [
+        ("discount", "0.00", Band.HIGH), ("paid", "88.88", Band.HIGH), ("change", "4.44", Band.HIGH),
+        ("subtotal", "11.79", Band.MEDIUM), ("tax", "0.71", Band.MEDIUM),  # cited on the wrong line
+        ("vendor", "SANYU STATIONERY SHOP", Band.MEDIUM),
+    ],
+)
+def test_band_follows_the_field(field, value, band):
+    """Rev-63: H2 still requires the key values to be grounded."""
+    evidence = primary_with(**{field: cited(value, "L04")})(case("clean_exclusive"))
+    assert assign_band(validate(evidence), evidence) == band
+
+
+def test_arithmetic_still_blocks_high():
+    evidence = case("line_amount_mismatch")
+    assert assign_band(validate(evidence), evidence) == Band.MEDIUM

@@ -7,7 +7,13 @@ amounts are printed text and are parsed only here.
 import re
 from decimal import Decimal
 
-from tallyproof.config import CURRENCY_MARKERS, LITRE_UNITS, QUANTITY_UNITS
+from tallyproof.config import (
+    CURRENCY_MARKERS,
+    LITRE_UNITS,
+    QUANTITY_UNITS,
+    TAX_CODE_SUFFIXES,
+    ZERO_RATE_CODE,
+)
 
 
 class ParseError(ValueError):
@@ -16,7 +22,8 @@ class ParseError(ValueError):
 
 # Digits with optional valid thousands groups, optional fraction; at least one digit overall.
 _NUMBER = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?")
-_RATE = re.compile(r"(\d+(?:\.\d+)?)\s*%?")
+_PERCENT = re.compile(r"(?<![\d.,\-])(\d+(?:\.\d+)?)\s*%")
+_PLAIN_RATE = re.compile(r"\d+(?:\.\d+)?")
 _LEADING_X = re.compile(r"[xX]\s*(?=[\d.(\-])")
 _TRAILING_UNIT = re.compile(r"\s*(?<![A-Za-z])([A-Za-z]+)$")
 
@@ -61,16 +68,40 @@ def _signed(text: str, original: str, markers: tuple[str, ...]) -> Decimal:
     return -value if signs else value
 
 
+def _markers() -> tuple[str, ...]:
+    return tuple(sorted(CURRENCY_MARKERS, key=len, reverse=True))
+
+
+def strip_tax_code(text: str) -> str:
+    """Drop one trailing code from TAX_CODE_SUFFIXES ("3.80*", "67.67 S").
+
+    A code made of letters is dropped only after a number with two decimals (an optional ")" or
+    "-" between); a symbol code after any number (Rev-59).
+    """
+    codes = sorted(TAX_CODE_SUFFIXES, key=len, reverse=True)
+    letters = "|".join(re.escape(code) for code in codes if code.isalpha())
+    symbols = "|".join(re.escape(code) for code in codes if not code.isalpha())
+    after_two_decimals = r"(?:(?<=\.\d\d)|(?<=\.\d\d[)\-]))"
+    pattern = rf"{after_two_decimals}\s*(?:{letters})$|(?<=[\d)\-])\s*(?:{symbols})$"
+    return re.sub(pattern, "", text.strip())
+
+
+def leading_marker(text: str) -> str | None:
+    """The currency marker written before the number, if any ("-RM3.00" → "RM")."""
+    s = text.strip().lstrip("(- ")
+    return next((marker for marker in _markers() if s[: len(marker)].upper() == marker), None)
+
+
 def parse_amount(text: str) -> Decimal:
     """Parse a printed amount, keeping its printed scale ("12.50" → Decimal("12.50")).
 
     Accepts an optional currency marker from CURRENCY_MARKERS (prefix or suffix, any case), ","
-    thousands separators in valid groups, "." decimal point, and a sign written as a
-    leading "-", a trailing "-" or parentheses. Raises ParseError otherwise.
+    thousands separators in valid groups, "." decimal point, a sign written as a leading "-",
+    a trailing "-" or parentheses, and one trailing tax code, which is dropped. Raises
+    ParseError otherwise.
     """
     original = _require_str(text)
-    markers = tuple(sorted(CURRENCY_MARKERS, key=len, reverse=True))
-    return _signed(original, original, markers)
+    return _signed(strip_tax_code(original), original, _markers())
 
 
 def parse_quantity(text: str) -> Decimal:
@@ -88,13 +119,24 @@ def parse_quantity(text: str) -> Decimal:
     return _signed(s, original, ())
 
 
-def parse_rate(text: str) -> Decimal:
-    """Parse a printed rate ("6%" → Decimal("6"), percent)."""
+def parse_rate(text: str, *, zero_code: bool = False) -> Decimal:
+    """The percentage in printed rate text ("SR @ 6%" → Decimal("6")), or a bare number.
+
+    With `zero_code` (a tax-summary row), text without any digit that names ZERO_RATE_CODE is 0.
+    """
     original = _require_str(text)
-    match = _RATE.fullmatch(original.strip())
-    if not match:
-        raise ParseError(f"not a rate: {original!r}")
-    return Decimal(match.group(1))
+    s = original.strip()
+    if s.count("%") == 1:
+        found = _PERCENT.findall(s)
+        if len(found) == 1:
+            return Decimal(found[0])
+    elif "%" not in s:
+        if _PLAIN_RATE.fullmatch(s):
+            return Decimal(s)
+        has_code = re.search(rf"(?<![A-Za-z]){ZERO_RATE_CODE}(?![A-Za-z])", s)
+        if zero_code and has_code and not any(c.isdigit() for c in s):
+            return Decimal("0")
+    raise ParseError(f"not a rate: {original!r}")
 
 
 def format_amount(value: Decimal) -> str:

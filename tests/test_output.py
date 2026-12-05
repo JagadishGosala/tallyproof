@@ -126,7 +126,7 @@ def test_named_never_invent_cases(tmp_path):
     ("name", "expected"),
     [
         ("currency_not_printed", "currency: not printed"),  # AC-26
-        ("currency_unrecognised", "currency: currency marker not recognised ('$')"),
+        ("currency_unrecognised", "currency: currency marker not recognised ('€')"),
         ("amount_unparseable", "total: could not be parsed ('12,50')"),  # AC-29
         ("key_field_illegible", "date: partly legible"),
         ("date_ambiguous", "date: ambiguous date order ('05/25/2018')"),
@@ -144,7 +144,7 @@ def test_missing_values_order_and_currency_printed(tmp_path):
     row, _ = one(tmp_path, case("parking_ticket"))
     assert row["missing_values"] == "subtotal: not printed; tax: not printed"
     row, _ = one(tmp_path, case("currency_unrecognised"))
-    assert row["currency_printed"] == "$"
+    assert row["currency_printed"] == "€"
 
 
 @pytest.mark.parametrize(
@@ -281,3 +281,13 @@ def test_duplicate_of_and_source_cells_cannot_start_a_formula(tmp_path, start):
     assert row["duplicate_of"] == f"'{start}original.png"
     assert row["primary_source"] == f"'{start}primary"
     assert row["second_source"] == f"'{start}second"
+
+
+def test_dollar_receipt_values(tmp_path):
+    """Rev-55, Rev-57: "$" is shown as printed; marker and tax code are not part of the amounts."""
+    evidence = case("clean_exclusive")
+    rows_in = list(evidence.primary.line_items)
+    rows_in[0] = rows_in[0].model_copy(update={"amount": cited("$3.00 SR", "L03")})
+    evidence = primary_with(currency=cited("$", "L07"), total=cited("$12.50", "L07"), line_items=rows_in)(evidence)
+    row, lines = one(tmp_path, evidence)
+    assert (row["currency"], row["total"], lines[0]["amount"]) == ("$", "12.50", "3.00")

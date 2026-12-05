@@ -182,3 +182,112 @@ def test_joining_does_not_merge_digits_across_lines():
     evidence = evidence.model_copy(update={"ocr_lines": lines})
     evidence = primary_with(total=cited("12.50", "L06", "L07"))(evidence)
     assert "NOT_GROUNDED" in [f.code for f in grounding.check(evidence) if f.field == "total"]
+
+
+# --- Rev-58: a value without digits is matched as text ---
+
+
+@pytest.mark.parametrize(
+    ("value", "line_text", "grounded"),
+    [
+        ("ZR/OS/EZ", "ZR/OS/EZ", True),
+        ("SR @ A", "sr @ a  0.00", True),
+        ("ZR", "ZR 3.00 0.00", True),  # the line has digits; the value is still found
+        ("ZR/OS/EZ", "SR 6.00", False),
+        ("SR @ A", "SR @ B", False),  # exact, not approximate
+    ],
+)
+def test_rate_without_digits(value, line_text, grounded):
+    lines = [case("clean_exclusive").ocr_lines[0].model_copy(update={"text": line_text})]
+    assert grounding.is_grounded(lines, cited(value, "L01"), "number") is grounded
+
+
+def test_number_matching_is_unchanged_for_misread_digits():
+    """The OCR really lacks these values, so they stay ungrounded."""
+    for value, line_text in [("7.74", "774"), ("9.61", "196"), ("@6%", "S=GST 06%:"), ("20.38", "20 38")]:
+        lines = [case("clean_exclusive").ocr_lines[0].model_copy(update={"text": line_text})]
+        assert not grounding.is_grounded(lines, cited(value, "L01"), "number"), value
+
+
+# --- Rev-60: a listed tax code is removed before the O/S confusables are mapped ---
+
+
+@pytest.mark.parametrize(
+    ("value", "line_text", "grounded"),
+    [
+        ("67.67", "TOTAL 67.67S", True),
+        ("67.67 S", "TOTAL 67.67S", True),
+        ("67.67", "67.67SR 1", True),
+        ("9.35", "9.35ZR", True),
+        ("67.67", "RM67.67S", True),
+        ("67.675", "TOTAL 67.67S", False),  # the S is a code, not a 5
+        ("12.5", "TOTAL 12.5S", False),  # not two decimals: the S stays and reads as 5
+        ("12.55", "TOTAL 12.5S", True),
+        ("10.50", "TOTAL 1O.5O", True),  # confusables still work
+    ],
+)
+def test_tax_code_on_the_ocr_line(value, line_text, grounded):
+    lines = [case("clean_exclusive").ocr_lines[0].model_copy(update={"text": line_text})]
+    assert grounding.is_grounded(lines, cited(value, "L01"), "number") is grounded
+
+
+# --- Rev-62: a date printed straight against the time ---
+
+
+@pytest.mark.parametrize(
+    ("value", "line_text", "grounded"),
+    [
+        ("18/01/2018", "ORD #90 -REG #19- 18/01/201817:09:21", True),
+        ("22 Mar 18", "22 Mar 1812:44:00 PM", True),
+        ("20/08/17", "20/08/1712:48", True),
+        ("14/02/2018", "14/02/20185:3744PM", True),
+        ("23/2/2018", "Date:23/2/201820:04:08", True),
+        ("2018-01-18", "2018-01-1809:00", True),
+        ("30/01/2018", "30/01/20181448:23", False),  # not a readable time
+        ("18/01/2018", "18/01/20181", False),
+        ("18/01/2018", "18/01/201899:99", False),  # not a time of day
+        ("18/01/20", "18/01/201817:09:21", False),  # a shorter year is not the printed date
+        ("8/01/2018", "18/01/201817:09", False),  # digit before
+        ("28/04/2017", "20/04/201711:01:38AM", False),
+    ],
+)
+def test_date_followed_by_time(value, line_text, grounded):
+    lines = [case("clean_exclusive").ocr_lines[0].model_copy(update={"text": line_text})]
+    assert grounding.is_grounded(lines, cited(value, "L01"), "date") is grounded
+
+
+def test_time_rule_is_for_dates_only():
+    lines = [case("clean_exclusive").ocr_lines[0].model_copy(update={"text": "12.5017:00"})]
+    assert not grounding.is_grounded(lines, cited("12.50", "L01"), "number")
+
+
+# --- Rev-63: how much an ungrounded value matters ---
+
+UNGROUNDED = {
+    "vendor": "KEDAI LAIN", "date": "09/09/2017", "subtotal": "55.55", "tax": "5.55",
+    "service_charge": "7.77", "tax_rate": "9%", "discount": "3.33", "currency": "MYR",
+    "paid": "88.88", "change": "4.44", "rounding": "0.03",
+}
+
+
+@pytest.mark.parametrize(
+    ("field", "severity"),
+    [
+        ("vendor", Severity.SOFT), ("date", Severity.SOFT), ("subtotal", Severity.SOFT), ("tax", Severity.SOFT),
+        ("service_charge", Severity.SOFT),  # in neither list: stays soft
+        ("tax_rate", Severity.INFO),  # Rev-64
+        ("discount", Severity.INFO), ("currency", Severity.INFO), ("paid", Severity.INFO),
+        ("change", Severity.INFO), ("rounding", Severity.INFO),
+    ],
+)
+def test_not_grounded_severity_by_field(field, severity):
+    evidence = primary_with(**{field: cited(UNGROUNDED[field], "L04")})(case("clean_exclusive"))
+    found = [f for f in grounding.check(evidence) if f.field == field]
+    assert [(f.code, f.severity) for f in found] == [("NOT_GROUNDED", severity)]
+
+
+def test_total_is_soft_and_tax_summary_and_lines_are_info():
+    assert only(case("grounding_boundary")).severity == Severity.SOFT  # total
+    assert only(case("tax_summary_not_grounded")).severity == Severity.INFO
+    assert only(case("line_item_not_grounded")).severity == Severity.INFO
+    assert only(case("ungrounded_total_unconfirmed")).severity == Severity.HARD  # unchanged

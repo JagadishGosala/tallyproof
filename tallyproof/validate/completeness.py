@@ -1,6 +1,7 @@
 """Missing, illegible and unparseable values, and the document-level rules (REQ-30–REQ-32; SPEC §6.6). Pure."""
 
 from collections.abc import Iterator
+from functools import partial
 
 from tallyproof.models import Evidence, Field, Finding, PrimaryExtraction
 from tallyproof.money import ParseError, parse_amount, parse_quantity, parse_rate
@@ -23,7 +24,7 @@ _PARSERS = {
     "quantity": parse_quantity,
     "unit_price": parse_amount,
     "amount": parse_amount,
-    "rate": parse_rate,
+    "rate": partial(parse_rate, zero_code=True),  # tax-summary rows only
     "base": parse_amount,
 }
 

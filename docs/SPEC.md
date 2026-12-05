@@ -36,7 +36,9 @@ Stack: Python 3.12, uv, Pydantic v2, Pillow, numpy, RapidOCR (ONNX), google-gena
 | `GROUND_TEXT_MIN_RATIO` | 0.80 | §6 grounding |
 | `VENDOR_MATCH_MIN_RATIO` | 0.80 | §6 agreement, §9 scoring |
 | `VENDOR_STOPWORDS` | `SDN BHD BERHAD BHD (M)` and parenthesised registration numbers | vendor normalisation |
-| `CURRENCY_MARKERS` | `{"RM": "MYR", "MYR": "MYR"}` | §5.4 amounts, §6 currency |
+| `CURRENCY_MARKERS` | `{"RM": "MYR", "MYR": "MYR", "$": "$"}` | §5.4 amounts, §6 currency |
+| `TAX_CODE_SUFFIXES` | `* S Z SR ZR E T` | §5.4 `parse_amount` |
+| `ZERO_RATE_CODE` | `ZR` | §5.4 `parse_rate` |
 | `QUANTITY_UNITS` | `KG G L ML PC PCS EA UNIT UNITS PKT NOS BOX` | §5.4 `parse_quantity` |
 | `LITRE_UNITS` | `L ML` (uppercase or after a space only) | §5.4 `parse_quantity` |
 | `DATE_ORDER` | `DMY` | §6 date |
@@ -186,18 +188,18 @@ Field definitions, carried identically by both prompts (Rev-48): values are writ
 Keys `vendor`, `date`, `subtotal`, `tax`, `total`, `currency`, each `{ "text": str | null, "null_reason": ... }` with the same invariant; no `lines`. `subtotal` and `tax` are recorded but never compared (Rev-09). The §5.2 field definitions apply (Rev-48).
 
 ### 5.4 Parsing rules (code)
-- `parse_amount(text) → Decimal | ParseError`: accepts optional currency marker from `CURRENCY_MARKERS` (case-insensitive; prefix or suffix, with or without space), `,` thousands separators in valid groups, `.` decimal point, at most one sign, as leading `-`, trailing `-` or parentheses, on either side of the marker. Keeps the printed scale (`"12.50"` → `Decimal("12.50")`). Rejects: comma decimals (`12,50`), more than one `.`, any other letters (including `O` for `0`), empty text. Rejects non-`str` input with `TypeError`.
+- `parse_amount(text) → Decimal | ParseError`: accepts optional currency marker from `CURRENCY_MARKERS` (case-insensitive; prefix or suffix, with or without space), `,` thousands separators in valid groups, `.` decimal point, at most one sign, as leading `-`, trailing `-` or parentheses, on either side of the marker, and one trailing tax code from `TAX_CODE_SUFFIXES` (exact case, separated by a space or not; dropped: `3.80*`, `67.67 S`). A code made of letters is accepted only after a number with exactly two decimals (`67.67S`; `12.5S` and `12 S` are rejected). Keeps the printed scale (`"12.50"` → `Decimal("12.50")`). Rejects: comma decimals (`12,50`), more than one `.`, any other letters (including `O` for `0`), empty text. Rejects non-`str` input with `TypeError`.
 - `parse_quantity(text)`: as `parse_amount` without currency markers, allowing one trailing unit from `QUANTITY_UNITS`, with or without space (`0.456kg` → `0.456`, `2 PCS` → `2`), and a leading `x`/`X` (`x2` → `2`). Units are case-insensitive, except that `LITRE_UNITS` must be all uppercase or follow a space (`2L`, `2 l`, `500ML` parse; `2l`, `500ml` do not). Any other letters → ParseError (`1O`, `2Q`).
-- `parse_rate(text)`: number followed by optional `%` → Decimal percent.
+- `parse_rate(text)`: the number before the one `%` in the text (`SR @ 6%` → 6), or a bare number → Decimal percent. For a tax-summary row only, text with no digit that contains `ZERO_RATE_CODE` → 0 (`ZR/OS/EZ`).
 - `format_amount(Decimal) → str`: plain notation, printed scale, leading `-`, no thousands separator; zero is never signed (`"(.00)"` → `"0.00"`).
 - `parse_date(text) → Valid(date) | Invalid | Ambiguous`: a trailing time (`14:22`, `2:22PM`, `14:22:05`) is ignored. Accepted forms: `D/M/Y` with separators `/ - . space` (Y 2 or 4 digits, 2-digit → 20YY), `Y-M-D` with 4-digit year first, `D MON Y`, `D-MON-Y`, `MON D, Y` (English month names or 3-letter abbreviations, any case). Numeric forms are read in `DATE_ORDER` (DMY). If the DMY reading is not a calendar date but the MDY reading is → `Ambiguous`; if neither is → `Invalid`.
 - Vendor normalisation: NFKC, upper-case, drop parenthesised text containing a digit, drop punctuation, drop tokens in `VENDOR_STOPWORDS`, collapse spaces. `vendor_match(a, b)` is true when one normalised string contains the other or `difflib.SequenceMatcher` ratio ≥ `VENDOR_MATCH_MIN_RATIO`.
-- Currency: marker text upper-cased and stripped, looked up in `CURRENCY_MARKERS`.
+- Currency: marker text upper-cased and stripped, looked up in `CURRENCY_MARKERS`; `$` maps to itself, not to an ISO code.
 
 ## 6. Findings
 
 ### 6.1 General
-- Severity: `fail` → FAILED; `hard` → LOW; `soft` → MEDIUM at best; `info` → no effect on band (v1: `CURRENCY_NOT_PRINTED` only).
+- Severity: `fail` → FAILED; `hard` → LOW; `soft` → MEDIUM at best; `info` → no effect on band (v1: `CURRENCY_NOT_PRINTED`, `MARKER_IN_AMOUNT`, `LINE_ITEMS_NOT_GROUNDED`, and `NOT_GROUNDED` on a minor field).
 - Key fields: vendor, date, total.
 - If any `fail` finding exists, the document's finding list is that finding (plus `DUPLICATE` if applicable); no other checks are reported.
 - A check is **N/A** (no finding) when its inputs are missing; missing inputs are reported only by §6.6.
@@ -205,17 +207,17 @@ Keys `vendor`, `date`, `subtotal`, `tax`, `total`, `currency`, each `{ "text": s
 - Messages state the numbers, e.g. "Line items add up to 45.00 but the subtotal says 46.00 and the total says 47.70."
 
 ### 6.2 Grounding (N/A for every field when OCR is unavailable)
-A value is **grounded** when it matches its valid cited lines joined with single spaces, in citation order (Rev-52; cited ids that do not exist are ignored; a value with no valid cited line is not grounded). Line text is normalised: NFKC, upper-case, whitespace collapsed; inside tokens that contain a digit, `O`→`0`, `S`→`5`, `I`/`L`/`|`→`1`, and `,` between digits removed.
-- Amounts, quantities, rates: the value's unsigned digits-and-point form (e.g. `12.50`) occurs in the cited line with no digit immediately before or after it.
-- Dates: the value with `/ - .` removed between digits occurs in the cited line with those characters removed, with no digit immediately before or after it.
+A value is **grounded** when it matches its valid cited lines joined with single spaces, in citation order (Rev-52; cited ids that do not exist are ignored; a value with no valid cited line is not grounded). Line text is normalised: NFKC, upper-case, whitespace collapsed; inside tokens that contain a digit, `O`→`0`, `S`→`5`, `I`/`L`/`|`→`1`, and `,` between digits removed. Before that, a trailing tax code is removed from the token by the §5.4 rule (`67.67S` is read as `67.67`, not `67.675`).
+- Amounts, quantities, rates: the value's unsigned digits-and-point form (e.g. `12.50`) occurs in the cited line with no digit immediately before or after it. A value with letters and no digit (rate `ZR`) is matched as exact normalised text with no letter or digit next to it.
+- Dates: the value with `/ - .` removed between digits occurs in the cited line with those characters removed, with no digit immediately before it, and no digit immediately after it unless a time of day (`H:MM` / `HH:MM`) starts there (`18/01/201817:09:21` grounds `18/01/2018`; Rev-62).
 - Text (vendor, description): the normalised value is a substring of the normalised line, or the best `difflib` ratio of the value against any same-length window of the line ≥ `GROUND_TEXT_MIN_RATIO`.
 - Currency marker: occurs in the line not preceded by a letter.
 
 | Code | Rule | Tolerance | Severity | N/A when |
 |---|---|---|---|---|
 | `OCR_UNAVAILABLE` | OCR raised or kept no line | — | soft | OCR available |
-| `NOT_GROUNDED` | one finding per non-null summary field (vendor, date, currency, subtotal, discount, service_charge, tax, tax_rate, rounding, paid, change, tax_summary) not grounded; for total, only when total is confirmed by the second read | numbers exact after normalisation; text ratio `GROUND_TEXT_MIN_RATIO` | soft | field null; OCR unavailable |
-| `LINE_ITEMS_NOT_GROUNDED` | one finding listing the line items with any non-null value not grounded (first 3 named, then "and N more") | as above | soft | no line items; OCR unavailable |
+| `NOT_GROUNDED` | one finding per non-null summary field (vendor, date, currency, subtotal, discount, service_charge, tax, tax_rate, rounding, paid, change, tax_summary) not grounded; for total, only when total is confirmed by the second read | numbers exact after normalisation; text ratio `GROUND_TEXT_MIN_RATIO` | soft for vendor, date, subtotal, tax, total, service_charge; info for tax_summary, tax_rate, discount, currency, paid, change, rounding (Rev-63, Rev-64) | field null; OCR unavailable |
+| `LINE_ITEMS_NOT_GROUNDED` | one finding listing the line items with any non-null value not grounded (first 3 named, then "and N more") | as above | info (Rev-63); each line is also marked in `line_items.csv` | no line items; OCR unavailable |
 | `TOTAL_UNSUPPORTED` | total not grounded (or OCR unavailable) **and** not confirmed (second read unavailable, or its total null/unparseable) | — | hard | total null; `TOTAL_DISAGREES` present |
 
 ### 6.3 Arithmetic
@@ -236,6 +238,7 @@ A value is **grounded** when it matches its valid cited lines joined with single
 | `TAX_SUMMARY_MISMATCH` | a tax-summary row's tax ≉ base × r/100 and ≉ base × r/(100+r); or Σ row tax ≉ T | `TAX_TOLERANCE` | hard | no tax-summary rows (row parts null → that row N/A) |
 | `TAX_RATE_IMPLAUSIBLE` | a printed rate ∉ `ALLOWED_TAX_RATES`; or (no summary, rate r printed, T ≠ 0) T ≉ (subtotal − D + SC) × r/100 and T ≉ (total − R) × r/(100+r); or (no summary, no rate) \|T\| > \|total − T − R\| × max(`ALLOWED_TAX_RATES`)/100 + tolerance | `TAX_TOLERANCE` | soft | tax null and no rate printed |
 | `CURRENCY_NOT_PRINTED` | currency null with `not_printed` | — | info | — |
+| `MARKER_IN_AMOUNT` | an amount value starts with a marker from `CURRENCY_MARKERS` (stripped when parsed); one finding listing them | — | info | no amount values |
 | `CURRENCY_UNRECOGNISED` | printed marker not in `CURRENCY_MARKERS`; currency cell empty | — | soft | currency null |
 | `DATE_INVALID` | printed date matches no accepted form, or is not a calendar date in DMY or MDY | — | hard | date null |
 | `DATE_AMBIGUOUS` | DMY reading invalid but MDY reading valid (e.g. `05/25/2018`); date cell empty | — | soft | date null |
@@ -279,6 +282,8 @@ At most one `fail` finding is reported, checked in the order `EXTRACTION_FAILED`
    - H4 no `soft` finding (arithmetic reconciles: no arithmetic finding of any severity).
 4. **MEDIUM** otherwise.
 
+Grounding gates the band by what a reviewer books (Rev-63): an ungrounded vendor, date, subtotal, tax or total is `soft` (or `hard` through `TOTAL_UNSUPPORTED`) and keeps a document out of HIGH; ungrounded line items, tax-summary rows, tax rate, discount, currency marker, paid, change and rounding are `info`. HIGH therefore does not vouch for those: line items carry their own `grounded` flag in `line_items.csv`. The arithmetic checks of §6.3 are unchanged and still apply to them.
+
 `assign_band` checks H1–H3 from the evidence itself, not only from the absence of findings. Checks that are N/A do not block HIGH, so a receipt with no line items, subtotal or tax (parking ticket) can be HIGH on grounding plus agreement (Rev-11). By construction every failed H-condition also produces a soft or harder finding (REQ-35).
 
 ## 8. CSV contracts
@@ -291,7 +296,7 @@ At most one `fail` finding is reported, checked in the order `EXTRACTION_FAILED`
 | 3 | `file` | path relative to the input folder, `/` separators |
 | 4 | `vendor` | printed text, whitespace collapsed |
 | 5 | `date` | ISO date |
-| 6 | `currency` | ISO 4217 code via `CURRENCY_MARKERS` |
+| 6 | `currency` | ISO 4217 code via `CURRENCY_MARKERS`; `$` as printed |
 | 7–12 | `subtotal`, `discount`, `service_charge`, `tax`, `rounding`, `total` | `format_amount` |
 | 13 | `line_item_count` | integer; empty for FAILED |
 | 14 | `missing_values` | `field: reason` for each empty brief field, joined by `; `. Reasons: `not printed`, `illegible`, `partly legible`, `could not be parsed ('<text>')`, `ambiguous date order ('<text>')`, `invalid date ('<text>')`, `currency marker not recognised ('<text>')`, `withheld (document failed)` |
@@ -322,7 +327,7 @@ Rows only for documents that are neither FAILED nor duplicates (REQ-37), so no l
 | 5 | `quantity` | Decimal as printed scale; empty if not printed |
 | 6 | `unit_price` | `format_amount` |
 | 7 | `amount` | `format_amount` |
-| 8 | `grounded` | `yes` if every non-null value of the line is grounded, `no` otherwise, empty when OCR unavailable |
+| 8 | `grounded` | `yes` if every non-null value of the line is grounded, `no` otherwise, empty when OCR unavailable; this is the per-line record behind the `info` finding `LINE_ITEMS_NOT_GROUNDED` |
 | 9 | `sha256` | as receipts.csv |
 
 ### 8.3 Sort and format
@@ -359,7 +364,8 @@ Labels follow the field definitions of §5.2 (Rev-48).
 - **Values.** Amounts and quantities are strings parsed with `money.py` (or `null` when not printed); `date` is ISO or `null`; `currency` is an ISO code or `null`.
 
 ### 9.2 Scoring
-- vendor: `vendor_match`; date, currency: equal; subtotal, tax, total: equal Decimal; both empty counts as correct.
+- vendor: `vendor_match`; date: equal; subtotal, tax, total: equal Decimal; both empty counts as correct.
+- currency: compared only when the golden value is non-null: the read marker is mapped through `CURRENCY_MARKERS` (`RM` / `MYR` → `MYR`) and must equal it; any other marker, or none, is a mismatch.
 - line_items: same count and, position by position, amount equal, quantity and unit_price equal where the golden value is non-null, description ratio ≥ `GROUND_TEXT_MIN_RATIO`.
 - Key values right = vendor, date and total correct.
 - Field accuracy = correct / golden documents (FAILED documents count as incorrect unless the golden value is null).
@@ -431,7 +437,7 @@ All ACs run under default `uv run pytest` without network or `claude`, except th
 - **AC-23** (REQ-25) Every clean layout, including `price_excl_amount_incl` (2 × 10.00 printed as 21.20), → no arithmetic or plausibility finding, HIGH.
 - **AC-24** (REQ-25) `total_mismatch` → `TOTAL_MISMATCH` whose message contains `11.79`, `0.71` and `12.60`, LOW; `lines_mismatch` → `LINES_MISMATCH` with message "Line items add up to 45.00 but the subtotal says 46.00 and the total says 47.70.", LOW; `line_amount_mismatch` → `LINE_AMOUNT_MISMATCH` naming the line and `2 × 3.50 = 7.00`, printed `6.50`, MEDIUM; `rounding_too_large` → `ROUNDING_TOO_LARGE`, LOW.
 - **AC-25** (REQ-26) `tax_summary_mismatch` → `TAX_SUMMARY_MISMATCH`, LOW; `tax_rate_implausible` (tax 10 % of subtotal, no summary) → `TAX_RATE_IMPLAUSIBLE`, MEDIUM.
-- **AC-26** (REQ-27) `currency_not_printed` → `CURRENCY_NOT_PRINTED`, currency cell empty, `missing_values` contains `currency: not printed`; `currency_unrecognised` (`$`) → `CURRENCY_UNRECOGNISED`, currency empty, `currency_printed` = `$`.
+- **AC-26** (REQ-27) `currency_not_printed` → `CURRENCY_NOT_PRINTED`, currency cell empty, `missing_values` contains `currency: not printed`; `currency_unrecognised` (`€`) → `CURRENCY_UNRECOGNISED`, currency empty, `currency_printed` = `€`.
 - **AC-27** (REQ-28) `date_invalid` (`31/02/2018`) → `DATE_INVALID`, LOW; `date_future` → `DATE_IN_FUTURE`, LOW; `date_ambiguous` (`05/25/2018`) → `DATE_AMBIGUOUS`, date empty, MEDIUM; `clean_exclusive` (`05/03/2018`) → date `2018-03-05`. A `parse_date` table test covers every accepted form in §5.4.
 - **AC-28** (REQ-29) `total_disagrees` → `TOTAL_DISAGREES`, LOW; `date_disagrees` → `DATE_DISAGREES`, MEDIUM; `vendor_suffix_agree` (`SANYU STATIONERY SHOP SDN BHD (123456-X)` vs `Sanyu Stationery Shop`) → no vendor finding; `vendor_disagrees` → `VENDOR_DISAGREES`; `currency_disagrees` → `CURRENCY_DISAGREES`; `second_read_unavailable` → `SECOND_READ_UNAVAILABLE`, MEDIUM; `total_unconfirmed` → `TOTAL_UNCONFIRMED`, MEDIUM.
 - **AC-29** (REQ-30) `key_field_illegible` (date `partly_legible`) → `FIELD_ILLEGIBLE` hard, LOW; `total_not_printed` → `KEY_FIELD_MISSING` hard, LOW; `amount_unparseable` (total `12,50`) → `AMOUNT_UNPARSEABLE`, total empty, `missing_values` contains `total: could not be parsed ('12,50')`, LOW.
@@ -551,3 +557,13 @@ None open. All draft-v1 questions are resolved below; details in §13.
 | Rev-52 | 2026-12-05 | §6.2, REQ-24 | A value cited from several OCR lines is matched against those lines joined with single spaces, in citation order (previously: against any one cited line). | Wrapped item names could never be grounded (live smoke) | project owner 2026-12-05 |
 | Rev-53 | 2026-12-05 | §5.2, AC-15, AC-19, AC-55 | Prompts are `primary-v2` / `second-v2`. Both add: an item name printed on its own line, with its quantity and price on the next line, is one line item, not two — also when the quantity/price line repeats the item name; this takes precedence over the Rev-50 unpriced-row rule. AC examples that name `v1` or patch the registry to `v2` read as the current and next version. | The name row and the priced row were returned as two items (live smoke) | project owner 2026-12-05 |
 | Rev-54 | 2026-12-05 | §8, REQ-39, REQ-15 | Text cells (`file`, `vendor`, `description`, `review_reasons`, `missing_values`, `duplicate_of`, `date_printed`, `currency_printed`, `primary_source`, `second_source`) that begin with `=`, `+`, `@` or `-` are prefixed with `'`; amount, quantity and date cells are not. The reason a second read is unavailable is logged, not written to the CSV. | Spreadsheets must not run document text as formulas; live and replayed runs must give the same bytes | project owner 2026-12-05 |
+| Rev-55 | 2026-12-05 | §1.1, §5.4 | `parse_amount` accepts and drops one trailing tax code from `TAX_CODE_SUFFIXES` (`* S Z SR ZR E T`, exact case, separated or not). `53.50*2` is still rejected; quantities take no tax code. | Receipts print the tax code against the line amount (25-image run) | project owner 2026-12-05 |
+| Rev-56 | 2026-12-05 | §1.1, §5.4 | `parse_rate` takes the percentage from the text around it (exactly one `%`). In a tax-summary row, text with no digit that contains `ZR` is 0 %. | Rate cells are printed as `SR @ 6%`, `GST @6%`, `ZR/OS/EZ` | project owner 2026-12-05 |
+| Rev-57 | 2026-12-05 | §1.1, §5.4, §6.1, §6.4, §8.1, AC-26 | `$` is a recognised printed currency marker, kept as printed (no ISO code is assumed). An amount that starts with a marker is parsed without it and reported by a new `info` finding `MARKER_IN_AMOUNT`. AC-26 uses `€` as the unrecognised marker. `CURRENCY_DISAGREES` can now occur on real input (`$` against `RM`). | Dollar receipts were all LOW because their totals could not be parsed | project owner 2026-12-05 |
+| Rev-58 | 2026-12-05 | §6.2 | A number-kind value with letters and no digit is grounded by exact normalised text on its cited lines. | Its digits-and-point form is empty, so it could never be grounded | project owner 2026-12-05 |
+| Rev-59 | 2026-12-05 | §5.4 | A tax code made of letters is accepted by `parse_amount` only after a number with exactly two decimals (`12.5S` rejected, `67.67S` accepted). `*` is unchanged (amends Rev-55). | A misread digit must not be taken for a code | project owner 2026-12-05 |
+| Rev-60 | 2026-12-05 | §6.2 | Line and value normalisation removes a trailing tax code (same rule) from a token before the O/S/I/L confusables are mapped. | `67.67S` was read as `67.675` | project owner 2026-12-05 |
+| Rev-61 | 2026-12-05 | §9.2, REQ-45 | Currency is compared only when the golden value is non-null: `RM` / `MYR` → `MYR`; any other marker, or none, is a mismatch. | `$` is not an ISO code; a null golden currency says nothing to compare | project owner 2026-12-05 |
+| Rev-62 | 2026-12-05 | §6.2 | A date value is grounded when it is directly followed by a time of day on its cited lines (`18/01/201817:09:21`). A date followed by any other digit is still not grounded; a time the OCR garbled (`1448:23`) does not count. Amounts are unchanged. | OCR joins date and time; 10 of 12 ungrounded dates in the 45-image run were of this kind | project owner 2026-12-05 |
+| Rev-63 | 2026-12-05 | §6.1, §6.2, §7, §8.2 | `NOT_GROUNDED` is `soft` for vendor, date, subtotal, tax and total (also `service_charge` and `tax_rate`, which neither list names) and `info` for tax_summary, discount, currency, paid, change and rounding. `LINE_ITEMS_NOT_GROUNDED` is `info`; `line_items.csv` keeps the per-line `grounded` flag. Arithmetic checks are unchanged. | A band should reflect doubt about the values a reviewer books; minor unmatched values held back rows whose key values were confirmed | project owner 2026-12-05 |
+| Rev-64 | 2026-12-05 | §6.2, §7 | `NOT_GROUNDED` on `tax_rate` is `info` (was `soft`; amends Rev-63). The tax arithmetic checks that use the rate are unchanged. | The rate is not a value a reviewer books | project owner 2026-12-05 |

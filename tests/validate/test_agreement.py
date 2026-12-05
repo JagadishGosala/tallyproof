@@ -68,7 +68,7 @@ def test_ungrounded_total_is_not_unconfirmed():
     assert agreement.check(evidence) == []
 
 
-@pytest.mark.parametrize("currency", [None, "$"])
+@pytest.mark.parametrize("currency", [None, "€"])
 def test_currency_not_compared_when_not_recognised(currency):
     assert agreement.check(second_with(currency=currency)(case("clean_exclusive"))) == []
 

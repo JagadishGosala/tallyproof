@@ -113,7 +113,7 @@ def test_currency_not_printed():
 def test_currency_unrecognised():
     """AC-26 (finding part)."""
     finding = only(case("currency_unrecognised"))
-    assert (finding.code, finding.message) == ("CURRENCY_UNRECOGNISED", "Currency marker '$' is not recognised.")
+    assert (finding.code, finding.message) == ("CURRENCY_UNRECOGNISED", "Currency marker '€' is not recognised.")
 
 
 def test_currency_marker_any_case():
@@ -146,3 +146,32 @@ def test_future_slack_uses_the_reference_date(reference, expected):
 
 def test_date_not_applicable_when_null():
     assert codes(primary_with(date=null())(case("clean_exclusive"))) == []
+
+
+def test_dollar_is_a_recognised_marker_kept_as_printed():
+    """Rev-57: no ISO code is guessed for "$"."""
+    value = cited("$", "L07")
+    assert plausibility.currency_code(value) == "$"
+    assert codes(primary_with(currency=value)(case("clean_exclusive"))) == []
+
+
+def test_marker_in_amount():
+    """Rev-57: one info finding listing every amount read with a leading marker."""
+    finding = only(case("marker_in_amount"))
+    assert (finding.code, finding.severity) == ("MARKER_IN_AMOUNT", Severity.INFO)
+    assert finding.message == "A currency marker inside an amount was ignored: total 'RM12.50'."
+    evidence = case("clean_exclusive")
+    rows = list(evidence.primary.line_items)
+    rows[0] = rows[0].model_copy(update={"amount": cited("$3.00", "L03"), "unit_price": cited("RM1.50", "L03")})
+    evidence = primary_with(line_items=rows, tax=cited("$0.71", "L06"))(evidence)
+    assert only(evidence).message == (
+        "A currency marker inside an amount was ignored: tax '$0.71', line 1 unit price 'RM1.50', "
+        "line 1 amount '$3.00'."
+    )
+
+
+def test_zr_summary_row_is_zero_rated():
+    """Rev-56."""
+    assert codes(case("rate_without_digits")) == []
+    evidence = primary_with(tax_summary=[row("ZR/OS/EZ", "10.00", "0.60")])(case("zero_rated_mix"))
+    assert codes(evidence) == ["TAX_SUMMARY_MISMATCH"]

@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 
 from tallyproof import config
 from tallyproof.models import Evidence, Field, Finding, OcrLine
+from tallyproof.money import strip_tax_code
 from tallyproof.validate.findings import LABELS, amount, make, same_amount
 
 # Summary fields checked one by one; total and tax_summary have their own rules below.
@@ -24,17 +25,28 @@ _SUMMARY_KINDS = {
 }
 _ITEM_KINDS = {"description": "text", "quantity": "number", "unit_price": "number", "amount": "number"}
 _ITEMS_NAMED = 3  # SPEC §6.2: "first 3 named"
+# An ungrounded value in one of these is reported as info (Rev-63): a reviewer does not book it.
+_MINOR_FIELDS = frozenset(
+    {"tax_summary", "tax_rate", "discount", "currency", "paid", "change", "rounding"}  # tax_rate: Rev-64
+)
 
 _CONFUSABLES = str.maketrans({"O": "0", "S": "5", "I": "1", "L": "1", "|": "1"})
 _COMMA_IN_NUMBER = re.compile(r"(?<=\d),(?=\d)")
 _DATE_SEPARATOR = re.compile(r"(?<=\d)[/\-.](?=\d)")
+_TIME_OF_DAY = r"(?:[01]?\d|2[0-3]):[0-5]\d"
 
 
 def normalise(text: str) -> str:
-    """NFKC, upper-case, collapsed whitespace; OCR confusables fixed inside tokens with a digit."""
-    tokens = unicodedata.normalize("NFKC", text).upper().split()
+    """NFKC, upper-case, collapsed whitespace; OCR confusables fixed inside tokens with a digit.
+
+    A listed tax code is removed from such a token first, so "67.67S" is not read as "67.675"
+    (Rev-60). The code is looked for as printed, before upper-casing.
+    """
+    tokens = unicodedata.normalize("NFKC", text).split()
     return " ".join(
-        _COMMA_IN_NUMBER.sub("", token.translate(_CONFUSABLES)) if any(c.isdigit() for c in token) else token
+        _COMMA_IN_NUMBER.sub("", strip_tax_code(token).upper().translate(_CONFUSABLES))
+        if any(c.isdigit() for c in token)
+        else token.upper()
         for token in tokens
     )
 
@@ -46,10 +58,15 @@ def _bounded(form: str, line: str) -> bool:
 
 def _matches(value: str, line: str, kind: str) -> bool:
     if kind == "number":
+        if not any(c.isdigit() for c in value) and any(c.isalpha() for c in value):  # e.g. rate "ZR"
+            return re.search(rf"(?<![^\W_]){re.escape(normalise(value))}(?![^\W_])", line) is not None
         return _bounded(re.sub(r"[^\d.]", "", unicodedata.normalize("NFKC", value)), line)
     wanted = normalise(value)
     if kind == "date":
-        return _bounded(_DATE_SEPARATOR.sub("", wanted), _DATE_SEPARATOR.sub("", line))
+        # No digit may follow, except a time printed straight against the date (Rev-62).
+        form = _DATE_SEPARATOR.sub("", wanted)
+        pattern = rf"(?<!\d){re.escape(form)}(?:(?!\d)|(?={_TIME_OF_DAY}))"
+        return bool(form) and re.search(pattern, _DATE_SEPARATOR.sub("", line)) is not None
     if kind == "currency":
         return re.search(rf"(?<![^\W\d_]){re.escape(wanted)}", line) is not None
     if wanted in line:
@@ -87,7 +104,12 @@ def _cited(evidence: Evidence, value: Field) -> str:
 
 def _not_grounded(evidence: Evidence, name: str) -> Finding:
     value = getattr(evidence.primary, name)
-    return make("NOT_GROUNDED", field=name, detail=f"{LABELS[name]} '{value.text}' {_cited(evidence, value)}.")
+    return make(
+        "NOT_GROUNDED",
+        field=name,
+        minor=name in _MINOR_FIELDS,
+        detail=f"{LABELS[name]} '{value.text}' {_cited(evidence, value)}.",
+    )
 
 
 def _line_items(evidence: Evidence) -> list[Finding]:
@@ -119,7 +141,7 @@ def _tax_summary(evidence: Evidence) -> list[Finding]:
     if not bad:
         return []
     detail = f"Tax summary value(s) {', '.join(bad)} were not found on their cited OCR lines."
-    return [make("NOT_GROUNDED", field="tax_summary", detail=detail)]
+    return [make("NOT_GROUNDED", field="tax_summary", minor=True, detail=detail)]
 
 
 def check(evidence: Evidence) -> list[Finding]:

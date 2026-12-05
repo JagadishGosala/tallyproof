@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from tallyproof import config
-from tallyproof.money import ParseError, format_amount, parse_amount, parse_quantity, parse_rate
+from tallyproof.money import ParseError, format_amount, leading_marker, parse_amount, parse_quantity, parse_rate
 
 
 # AC-49: the SPEC table, plus formats that appear on our receipts.
@@ -144,7 +144,7 @@ def test_parse_rate_accepts(text, expected):
     assert parse_rate(text) == Decimal(expected)
 
 
-@pytest.mark.parametrize("text", ["SR 6%", "6%%", "", "%"])
+@pytest.mark.parametrize("text", ["SR 6", "6%%", "", "%"])
 def test_parse_rate_rejects(text):
     """SPEC §5.4: anything else is a ParseError."""
     with pytest.raises(ParseError):
@@ -190,3 +190,97 @@ def test_parse_quantity_litre_units_rejected(text):
     """AC-49 / Rev-22: an attached L or ML that is not all uppercase is a ParseError."""
     with pytest.raises(ParseError):
         parse_quantity(text)
+
+
+# --- Rev-55: trailing tax-code suffix ---
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("3.80*", "3.80"), ("67.67 S", "67.67"), ("67.67S", "67.67"), ("3.80 *", "3.80"),
+        ("3.80 SR", "3.80"), ("3.80ZR", "3.80"), ("5.00 Z", "5.00"), ("12.00 E", "12.00"), ("5.00T", "5.00"),
+        ("RM 3.80 S", "3.80"), ("(3.80)*", "-3.80"), ("3.00- S", "-3.00"), ("$7.10 SR", "7.10"),
+    ],
+)
+def test_parse_amount_strips_tax_code(text, expected):
+    """AC-49 / Rev-55."""
+    assert str(parse_amount(text)) == expected
+
+
+@pytest.mark.parametrize(
+    "text", ["53.50*2", "12.50 X", "12.50 SS", "12.50**", "12.50 s", "12.5O", "S", "*", "RM S", "S 12.50", "12.50 S 1"]
+)
+def test_parse_amount_rejects_other_suffixes(text):
+    """AC-49 / Rev-55: one code from the closed list, at the end, after the number."""
+    with pytest.raises(ParseError):
+        parse_amount(text)
+
+
+def test_tax_code_list_is_closed_and_not_for_quantities():
+    assert config.TAX_CODE_SUFFIXES == {"*", "S", "Z", "SR", "ZR", "E", "T"}
+    with pytest.raises(ParseError):
+        parse_quantity("2 S")
+
+
+# --- Rev-56: the percentage inside rate text ---
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("SR @ 6%", "6"), ("GST @6%", "6"), ("6%", "6"), ("SR 6%", "6"), ("@0%", "0"), ("S=6.00 %", "6.00"),
+     ("ZR 0%", "0"), ("6", "6")],
+)
+def test_parse_rate_extracts_the_percentage(text, expected):
+    assert str(parse_rate(text)) == expected
+    assert str(parse_rate(text, zero_code=True)) == expected
+
+
+@pytest.mark.parametrize("text", ["ZR", "ZR/OS/EZ", "OS/ZR"])
+def test_zr_means_zero_only_for_a_summary_row(text):
+    assert parse_rate(text, zero_code=True) == Decimal("0")
+    with pytest.raises(ParseError):
+        parse_rate(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["SR @ A", "OS/EZ", "ZRL", "6% 0%", "6,5%", "-6%", "SR", "GST @ %", "ZR 6", "6%%"]
+)
+def test_parse_rate_still_rejects(text):
+    with pytest.raises(ParseError):
+        parse_rate(text, zero_code=True)
+
+
+# --- Rev-57: "$" and the leading marker ---
+
+
+@pytest.mark.parametrize(("text", "expected"), [("$8.20", "8.20"), ("$ 0.00", "0.00"), ("-$3.00", "-3.00")])
+def test_parse_amount_dollar(text, expected):
+    assert str(parse_amount(text)) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "marker"),
+    [("$8.20", "$"), ("RM 12.50", "RM"), ("-rm3.00", "RM"), ("(MYR 3.00)", "MYR"), ("12.50", None),
+     ("12.50 RM", None), ("3.80*", None)],
+)
+def test_leading_marker(text, marker):
+    assert leading_marker(text) == marker
+
+
+# --- Rev-59: letter codes only after a two-decimal amount ---
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("67.67S", "67.67"), (".65 S", "0.65"), ("1,234.50SR", "1234.50"), ("(3.80) ZR", "-3.80"),
+     ("3.00-T", "-3.00"), ("12*", "12"), ("12.5*", "12.5")],  # "*" is not a letter
+)
+def test_letter_code_after_two_decimals(text, expected):
+    assert str(parse_amount(text)) == expected
+
+
+@pytest.mark.parametrize("text", ["12.5S", "12S", "12 S", "1.234S", "5 ZR", "(3) E", "RM 3 T", "12.50.S"])
+def test_letter_code_needs_two_decimals(text):
+    with pytest.raises(ParseError):
+        parse_amount(text)

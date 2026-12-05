@@ -1169,3 +1169,427 @@ D1, D2 and this revision are all still uncommitted. D3, the live run over all th
 ````text
 Add the formula-protection test for duplicate_of and both source columns. Full pytest, STOP.
 ````
+
+### 2026-12-05 22:42:54 · REPLY · session 4a8033d0
+
+````text
+The formula-protection test is added and the full suite passes: **816 passed, 1 deselected** (812 before). I've stopped.
+
+**The test:** four cases, one for each of `=`, `+`, `@` and `-`, checking `duplicate_of`, `primary_source` and `second_source`. It passed on the first run because the protection already existed. To confirm it can fail, I removed those three columns from the escape list in memory only, and all four cases failed. No code changed.
+
+**Commit state:** your commit `79a23aa` ("D1-D2: confidence bands, CSV output, pipeline and CLI") landed at 22:42:16, while this task was running, and it already includes the new test. Only [TRACEABILITY.md](docs/TRACEABILITY.md) and [AI_LOG_RAW.md](docs/ai/AI_LOG_RAW.md), which record this step, are still uncommitted. I didn't commit anything.
+````
+
+### 2026-12-05 22:45:45 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Do D3 from docs/TASKS.md: `uv run tallyproof run data/receipts --out out/` live, within its budget (one claude -p and one Gemini call per uncached unique image). Then run it twice with --offline and show that both CSVs are byte-identical to the live output (Get-FileHash).
+Report:
+- band counts
+- total wall time
+- calls made per backend
+- the 5 most frequent finding codes with counts
+- every FAILED and LOW row with its reasons
+- any receipt where primary and second total disagree.
+Don't change code to improve results. Don't commit. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 22:46:25 · REPLY · session 4a8033d0
+
+````text
+The D3 live run is in progress in the background. When it finishes I'll run the two `--offline` passes, compare the hashes and report.
+````
+
+### 2026-12-05 22:54:40 · PROMPT · session 4a8033d0
+
+````text
+is it still running?
+````
+
+### 2026-12-05 22:54:48 · REPLY · session 4a8033d0
+
+````text
+Yes, it's still running. As of 22:54:44:
+
+- **Progress:** 19 of 44 images have both reads cached.
+- **Calls:** 19 `claude -p` and 19 Gemini, all successful, with no retries or errors so far.
+
+At about 26 s per primary read with two workers (the smoke-test rate), I estimate about 5â€“8 more minutes. Nothing appears on stderr yet because the per-document log lines are printed when the run ends. I'll be notified when it finishes, then run the two offline passes and report.
+````
+
+### 2026-12-05 22:56:39 · PROMPT · session 4a8033d0
+
+````text
+do the test only for 25 records
+````
+
+### 2026-12-05 22:58:10 · REPLY · session 4a8033d0
+
+````text
+D3 ran on the **first 25 images only**, as you asked. The other 20 were not run. No code changed and I committed nothing.
+
+I stopped the full run when your message came. By then all 25 had both reads cached, so I ran the command on a scratchpad copy of those 25 (no new calls), then twice with `--offline`.
+
+## Results
+
+| Band | Rows |
+|---|---|
+| HIGH | 1 |
+| MEDIUM | 20 |
+| LOW | 4 |
+| FAILED | 0 |
+
+- **Wall time:** 605 s to read the 24 unique images (the 25th is a duplicate). The final pass took 3 s.
+- **Calls:** **24 `claude -p`** (mean 44.5 s, max 97.6 s) and **24 Gemini** (mean 3.5 s), all successful with no retries.
+- **Possible extra calls:** two more images had finished OCR when I stopped the run, so up to 2 `claude -p` calls were probably in progress. They aren't in the count and left no record.
+
+## Byte-identical check (SHA-256)
+
+| File | Live | Offline 1 | Offline 2 |
+|---|---|---|---|
+| `receipts.csv` | `3D2A67ADâ€¦D21F51` | same | same |
+| `line_items.csv` | `51CC5999â€¦D95A` | same | same |
+
+## Five most frequent finding codes
+
+| Code | Findings | Rows |
+|---|---|---|
+| `NOT_GROUNDED` | 27 | 16 |
+| `AMOUNT_UNPARSEABLE` | 15 | 13 |
+| `LINE_ITEMS_NOT_GROUNDED` | 8 | 8 |
+| `LINE_AMOUNT_MISSING` | 6 | 6 |
+| `CURRENCY_NOT_PRINTED` | 4 | 4 |
+
+## LOW rows
+
+**X51005433518.jpg** (BAR WANG RICE@PERMAS JAYA)
+- Total `$8.20` could not be parsed.
+- Subtotal `$8.20`, tax `$0.46` and tax summary value `7.74` were not found on their cited lines.
+- Neither line item has a readable amount.
+- Currency marker `$` is not recognised.
+- Vendor differs between reads: the second read says UNIHAKKA INTERNATIONAL SDN BHD.
+- Also unparseable: subtotal, tax, paid, change, both lines' unit price and amount, and tax summary rate `GST @6%`.
+
+**X51005433543.jpg** (same vendor)
+- Total `$8.20` could not be parsed.
+- Currency `$`, tax summary values `7.74` and `0.46`, and line 1's unit price and amount were not found on their cited lines.
+- Neither line item has a readable amount.
+- Currency marker `$` is not recognised.
+- Same vendor disagreement and same unparseable values as above.
+
+**X51005200931.jpg** (PERNIAGAAN ZHENG HUI, total 436.20)
+- Tax summary rows add up to 49.38 but the tax says 24.69.
+- Discount `0.00` was not found on its cited lines.
+- Line 3 (quantity `1`, amount `55.00`) and line 4 (amount `99.00`) were not found on their cited lines.
+
+**X51005301666.jpg** (LIGHTROOM GALLERY, total 278.80)
+- Same file as `X51005268275.jpg`: possible double submission. This is what makes it LOW; the original is MEDIUM.
+- Discount `0.20` and tax summary value `ZR/OS/EZ` were not found on their cited lines.
+- Line 3: 1 Ã— 16.99 = 16.99, but the printed amount is 16.79.
+- Tax summary rates `SR @ 6%` and `ZR/OS/EZ` could not be parsed.
+
+## Total disagreements
+**None numerically.** On `X51005433518` and `X51005433543` the primary read returned `$8.20` and the second `8.20`. The primary's `$` can't be parsed, so those totals were never compared. The other 23 totals are equal.
+
+Seven of these images have golden labels, and vendor, date and total match on all seven. That includes only one HIGH row, so it says little about HIGH precision yet.
+
+## What's holding rows back (observed, not changed)
+- **Suffixes on line amounts:** `3.80*`, `120.00*` and `67.67 S` can't be parsed.
+- **Rate text:** values like `SR @ 6%` or `GST @6%` can't be parsed as rates.
+- **`$` receipts:** the primary kept the marker in amounts, against the prompt.
+- **Tax summaries:** they are the largest single source of `NOT_GROUNDED` (11).
+
+## Before you commit
+**Neither output of D3 will be committed as things stand:**
+- `cache/` is ignored by `.git/info/exclude` (line 7, local to your machine).
+- `out/` is ignored by [.gitignore](.gitignore) (line 26).
+
+TASKS lists both as D3 deliverables, and offline replay needs the cache in the repository. If that isn't intentional, remove those two lines.
+
+To finish the remaining 20 images, run `uv run tallyproof run data/receipts --out out/`; the
+… [truncated, full text in transcripts/4a8033d0-b6eb-409d-8511-d6bdc63f6a73.jsonl]
+````
+
+### 2026-12-05 23:07:57 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Batch D review: parser/grounding gaps found in the 25-image run. Test-first, no live calls, re-validate from cache only.
+1. parse_amount: accept a trailing tax-code suffix from a closed list in config.py (*, S, Z, SR, ZR, E, T; separated or not) and strip it. "3.80*", "67.67 S" parse; "53.50*2" still rejected.
+2. Tax rate: extract the percentage from text like "SR @ 6%", "GST @6%", "6%"; "ZR/OS/EZ" â†’ 0% only if the summary row says ZR.
+3. Currency: treat "$" as a recognised printed marker (record as printed), and strip a leading marker from amounts even though the prompt forbids it (log it as an info finding MARKER_IN_AMOUNT).
+4. Diagnose why tax-summary values fail grounding (show 3 examples: cited OCR lines vs value). Fix only if it's a matcher bug; if the OCR genuinely lacks the value, leave the finding.
+Revisions row per change. Then re-run --offline on the 25 cached images and report the new band counts, and per golden receipt: band + whether vendor/date/total match. Don't change band rules to get more HIGHs. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:11:53 · REPLY · session 4a8033d0
+
+````text
+All four fixes are in, and the 25 cached images re-validate to **HIGH 3, MEDIUM 20, LOW 2** (before: HIGH 1, MEDIUM 20, LOW 4). The full suite passes at **890**. I made no live calls, left the band rules alone, committed nothing, and I've stopped.
+
+**Before the code:** the money tests failed to import, and the other new tests gave `14 failed, 721 passed`.
+
+## Changes
+| Rev | Change |
+|---|---|
+| 55 | `parse_amount` drops one trailing tax code (`* S Z SR ZR E T`, exact case); `53.50*2` is still rejected |
+| 56 | The percentage is read out of rate text; `ZR/OS/EZ` is 0% only in a tax-summary row |
+| 57 | `$` is recognised and kept as `$`; a leading marker in an amount is parsed and reported as `info` `MARKER_IN_AMOUNT` |
+| 58 | A value with letters but no digits is grounded by exact text |
+
+## Tax-summary grounding (item 4)
+| Value | Cited OCR line | Verdict |
+|---|---|---|
+| base `7.74` | `774` | OCR dropped the decimal point: left as a finding |
+| rate `@6%` | `S=GST 06%:` | OCR read `@` as `0`: left as a finding |
+| rate `ZR/OS/EZ` | `ZR/OS/EZ` | **Matcher bug:** with no digits it could never match; fixed (Rev-58) |
+
+## Golden receipts
+
+| Receipt | Band | Vendor | Date | Total |
+|---|---|---|---|---|
+| X00016469671 | HIGH | match | match | match |
+| X51005230657 | MEDIUM | match | match | match |
+| X51005288570 | MEDIUM | match | match | match |
+| X51005337867 | MEDIUM | match | match | match |
+| X51005337877 | MEDIUM | match | match | match |
+| X51005361923 | MEDIUM | match | match | match |
+| X51005365187 | MEDIUM | match | match | match |
+
+`X51005444040`, `X51005447841` and `X51005568855` aren't among the 25, so they haven't been read.
+
+## What moved
+- **LOW â†’ MEDIUM:** the two `$` receipts (`X51005433518`, `X51005433543`). They still have grounding findings and a vendor disagreement.
+- **MEDIUM â†’ HIGH:** `X51005361912` and `X51005442322`. **Neither has a golden label and I didn't check them against the images**, so please look at both.
+- **Still LOW:** a tax summary that doesn't add up (`X51005200931`) and the duplicate (`X51005301666`).
+- **New `LINE_AMOUNT_MISMATCH`:** now that their amounts parse, `X51005361906` and `X51005361908` fail the line check. They print a per-line `DISC%` column that the check doesn't model.
+
+## Please note
+- **Suffix risk:** if the model misreads a final `5` as `S` (`12.5S`), the digit is now silently dropped. Grounding and the arithmetic checks may or may not catch it.
+- **Attached codes and grounding:** a line reading `67.67S` would be normalised to `67.675` and fail to match. None of the 25 images hit this, so I didn't change it.
+- **Evaluation:** golden files expect an ISO currency code or null. A `$` receipt would need a rule before it can be scored.
+- **`out/`:** the CSVs there are now the re-validated versions. The original D3 files are in `<home>\AppData\Local\Temp\claude\s\270588640659\scratchpad\before_r55\`; copy them elsewhere if you want to keep them.
+````
+
+### 2026-12-05 23:21:14 · PROMPT · session 4a8033d0
+
+````text
+Rulings: (1) letter suffixes only after a well-formed 2-decimal amount ("12.5S" rejected, "67.67S" ok); (2) grounding strips a listed suffix before O/S normalisation; (3) eval compares currency only when golden is non-null, mapping RM/MYRâ†’MYR, any other marker = mismatch. Tests first, Revisions rows, then re-run --offline on ALL 45 (all are cached now) and report band counts, top 5 finding codes, and per golden receipt: band + vendor/date/total match. STOP.
+````
+
+### 2026-12-05 23:23:38 · REPLY · session 4a8033d0
+
+````text
+The three rulings are in (Rev-59 to Rev-61) and the suite passes at **925**. I made no live calls, committed nothing, and I've stopped.
+
+**Not everything was cached:** all 44 unique images have a primary read, but **only 24 have a second read**. The other 20 images show `SECOND_READ_UNAVAILABLE` and can't reach HIGH. Your 23:17 `out/` showed the same 20 gaps. The files don't say why; my guess is that `GEMINI_API_KEY` wasn't set in the terminal that ran them.
+
+**Before the code:** the new eval test failed to import, and the rest gave `12 failed, 902 passed`.
+
+## All 45, offline
+
+| Band | All | With second read (25) | Without (20) |
+|---|---|---|---|
+| HIGH | 3 | 3 | 0 |
+| MEDIUM | 39 | 20 | 19 |
+| LOW | 3 | 2 | 1 |
+| FAILED | 0 | 0 | 0 |
+
+For comparison, your 23:17 output from before these changes had HIGH 1, MEDIUM 37, LOW 7. Two offline runs now give identical files.
+
+## Top five finding codes
+
+| Code | Findings | Rows |
+|---|---|---|
+| `NOT_GROUNDED` | 41 | 31 |
+| `SECOND_READ_UNAVAILABLE` | 20 | 20 |
+| `LINE_ITEMS_NOT_GROUNDED` | 17 | 17 |
+| `AMOUNT_UNPARSEABLE` | 10 | 10 |
+| `CURRENCY_NOT_PRINTED` | 7 | 7 |
+
+## Golden receipts
+**All 10 match on vendor, date and total.** Currency matches wherever the golden file has one.
+
+| Receipt | Band | Vendor / date / total | Currency | Second read |
+|---|---|---|---|---|
+| X00016469671 | HIGH | match | not compared | yes |
+| X51005230657 | MEDIUM | match | match | yes |
+| X51005288570 | MEDIUM | match | match | yes |
+| X51005337867 | MEDIUM | match | match | yes |
+| X51005337877 | MEDIUM | match | match | yes |
+| X51005361923 | MEDIUM | match | not compared | yes |
+| X51005365187 | MEDIUM | match | match | yes |
+| X51005444040 | MEDIUM | match | not compared | **no** |
+| X51005447841 | MEDIUM | match | match | **no** |
+| X51005568855 | MEDIUM | match | match | **no** |
+
+Only one golden receipt is HIGH, so this says very little about HIGH precision. Of the three HIGH rows, `X51005361912` and `X51005442322` have no golden label; please check them against the images.
+
+## Notes
+- **LOW rows:** `X51005200931` (tax summary doesn't add up), `X51005301666` (duplicate) and `X51005447851` (total not grounded, with no second read to confirm it).
+- **Eval code:** it didn't exist yet, so for ruling (3) I created only the currency comparison, in [golden.py](tallyproof/evaluation/golden.py). The rest is still task E1.
+- **TRACEABILITY:** I briefly dropped `AC-41` from the REQ-45 row while editing it, then restored it.
+- **`out/`:** the previous CSVs are in `<home>\AppData\Local\Temp\claude\s\270588640659\scratchpad\before_r59\`.
+
+**To fill the 20 gaps** (20 Gemini calls, no `claude` calls), run this in PowerShell:
+```powershell
+$env:GEMINI_API_KEY = [Environment]::GetEnvironmentVariable('GEMINI_API_KEY','User')
+uv run tallyproof run data/receipts --out out/
+```
+I'd do this before evaluation, otherwise three of the ten golden receipts are held down only by the missing read. I can run it if you like.
+````
+
+### 2026-12-05 23:25:00 · PROMPT · session 4a8033d0
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\.gitignore in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+
+<pasted_content id="a047">
+1. Fill the gaps: run the live command for the 20 missing second reads (Gemini only), with GEMINI_API_KEY loaded as you suggested.
+2. Re-run --offline on all 45. Report band counts and a breakdown of NOT_GROUNDED and LINE_ITEMS_NOT_GROUNDED by field (vendor/date/subtotal/tax/total vs tax-summary/paid/change/discount/rounding/line fields), with counts.
+3. Look at the two unlabelled HIGH rows (X51005361912, X51005442322) against their images and say whether vendor, date and total are right.
+Don't change rules yet. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:28:35 · REPLY · session 4a8033d0
+
+````text
+All 44 unique images now have both reads. The 45 rows come out **HIGH 3, MEDIUM 40, LOW 2, FAILED 0**, and two offline runs match the live output byte for byte. I changed no code or rules, committed nothing, and I've stopped.
+
+**Calls:** 0 `claude`, and 24 Gemini requests: 20 successful and 4 HTTP 429s. Two images failed with 429 on the first run and succeeded about a minute later.
+
+## `NOT_GROUNDED` by field (42 findings)
+
+| Core fields | Count | Other fields | Count |
+|---|---|---|---|
+| vendor | 0 | tax summary | 12 |
+| date | **12** | discount | 4 |
+| subtotal | 1 | currency | 3 |
+| tax | 4 | paid | 3 |
+| total | 2 | change | 1 |
+| | | rounding | 0 |
+| **Subtotal** | **19** | **Subtotal** | **23** |
+
+Within the tax summary, the unmatched values are 6 base, 5 rate and 4 tax.
+
+## `LINE_ITEMS_NOT_GROUNDED` (17 rows, 26 line items)
+
+| Line field | Unmatched values | Rows affected |
+|---|---|---|
+| quantity | 11 | 8 |
+| amount | 10 | 5 |
+| unit price | 9 | 6 |
+| description | 4 | 4 |
+
+Counts include the duplicate row's copy of its original's findings.
+
+## The two unlabelled HIGH rows
+
+| Receipt | Vendor | Date | Total |
+|---|---|---|---|
+| X51005361912 | TEO HENG STATIONERY & BOOKS: **right** | 29/01/2018: **right** | 1.05: **right** |
+| X51005442322 | TONY ROMA'S AEON TEBRAU CITY: **right business, see below** | 03 Mar 18: **right, see below** | 269.40: **right** |
+
+- **Vendor:** the value includes the outlet name. By the brand-name rule, `TONY ROMA'S` (what the second read returned) is the better label. Matching treats the two as the same.
+- **Date:** the last digit is faint, and the image alone could be read as 8 or 9. Both models and the OCR read `18`, and the receipt charges 6% GST, which as far as I know ended in mid-2018.
+
+These are my visual checks, so add golden labels if you want them to count.
+
+## What I noticed (nothing changed)
+**10 of the 12 ungrounded dates look like a matcher problem.** The OCR joins the date to the time, for example `18/01/201817:09:21`. The rule rejects a value with a digit right after it, even though the date is clearly on the cited line.
+
+The other two:
+- **`X51005361906`:** the model cited the receipt-number line instead of the date line.
+- **`X51005568887`:** the model read `28/04/2017` and the OCR read `20/04/2017`. One of them is wrong, so check that image.
+
+16 MEDIUM rows are held back only by grounding findings, and 8 of those have none on vendor, date or total. If you want the glued date and time fixed, I'd propose it as a Revisions row that allows a time directly after a date, with tests for it. I haven't estimated how many rows would become HIGH.
+````
+
+### 2026-12-05 23:29:09 · PROMPT · session 4a8033d0
+
+````text
+<pasted_content id="a047">
+Two rule changes, test-first, Revisions rows:
+1. Grounding: a date value matches when it is directly followed by a time on the cited line (e.g. "18/01/201817:09:21" grounds 18/01/2018).
+2. NOT_GROUNDED severity: soft for vendor, date, subtotal, tax, total; info for tax-summary, discount, currency, paid, change, rounding. LINE_ITEMS_NOT_GROUNDED becomes info on the receipt row (line_items.csv keeps per-line reasons). Arithmetic checks unchanged. Update Â§6/Â§7 and DESIGN's "why bands can be trusted" with this rationale.
+Re-run --offline on all 45: band counts, golden table (band + vendor/date/total match), and list every HIGH row. STOP.
+</pasted_content id="a047">
+````
+
+### 2026-12-05 23:31:45 · REPLY · session 4a8033d0
+
+````text
+Both rules are in (Rev-62, Rev-63) and the suite passes at **960**. All 45 offline now give **HIGH 15, MEDIUM 28, LOW 2, FAILED 0**, up from HIGH 3, MEDIUM 40, LOW 2. All 12 moves were MEDIUM â†’ HIGH. I made no live calls, committed nothing, and I've stopped.
+
+**Before the code:** `69 failed, 891 passed`.
+
+## Golden receipts
+| Receipt | Before â†’ after | Vendor / date / total | Currency |
+|---|---|---|---|
+| X00016469671 | HIGH â†’ HIGH | match | not compared |
+| X51005230657 | MEDIUM â†’ MEDIUM | match | match |
+| X51005288570 | MEDIUM â†’ MEDIUM | match | match |
+| X51005337867 | MEDIUM â†’ **HIGH** | match | match |
+| X51005337877 | MEDIUM â†’ MEDIUM | match | match |
+| X51005361923 | MEDIUM â†’ MEDIUM | match | not compared |
+| X51005365187 | MEDIUM â†’ MEDIUM | match | match |
+| X51005444040 | MEDIUM â†’ MEDIUM | match | not compared |
+| X51005447841 | MEDIUM â†’ **HIGH** | match | match |
+| X51005568855 | MEDIUM â†’ **HIGH** | match | match |
+
+## HIGH rows
+"Lines" is the number of line items not grounded.
+
+| Receipt | Vendor | Date | Total | Cur. | Golden | Lines |
+|---|---|---|---|---|---|---|
+| X00016469671 | OJC MARKETING SDN BHD | 2019-01-02 | 170.00 | â€“ | yes | 0/1 |
+| X51005230605 | PETRON BKT LANJAN SB | 2018-02-01 | 4.90 | MYR | no | 1/2 |
+| X51005230616 | McDonald's Petronas Taman Melati DT | 2018-01-18 | 38.90 | â€“ | no | 0/3 |
+| X51005337867 | OLDTOWN WHITE COFFEE | 2018-03-22 | 30.25 | MYR | yes | **2/2** |
+| X51005361912 | TEO HENG STATIONERY & BOOKS | 2018-01-29 | 1.05 | MYR | no | 0/1 |
+| X51005433548 | PASAR MINI JIN SENG | 2018-03-03 | 33.80 | MYR | no | 1/5 |
+| X51005442322 | TONY ROMA'S AEON TEBRAU CITY | 2018-03-03 | 269.40 | MYR | no | 0/6 |
+| X51005442334 | BAR WANG RICE@PERMAS JAYA | 2018-03-26 | 8.20 | $ | no | 0/2 |
+| X51005444044 | 99 SPEED MART | 2018-03-10 | 5.35 | MYR | no | 0/1 |
+| X51005444046 | STAR GROCER SDN BHD | 2018-03-25 | 66.15 | â€“ | no | 1/7 |
+| X51005447841 | PASARAYA BORONG PINTAR | 2018-03-09 | 10.40 | MYR | yes | **3/4** |
+| X51005447842 | PASARAYA BORONG PINTAR SDN BHD | 2018-03-14 | 0.90 | MYR | no | 0/1 |
+| X51005447859 | PASARAYA BORONG PINTAR SDN BHD | 2018-02-14 | 1.45 | MYR | no | **1/1** |
+| X51005568855 | POPULAR BOOK | 2017-12-23 | 140.65 | MYR | yes | 1/23 |
+| X51005568866 | POPULAR BOOK | 2017-08-20 | 5.05 | MYR | no | 0/2 |
+
+## Read this before relying on HIGH
+- **Evidence is thin:** the 4 golden HIGH rows are all correct, but **11 of the 15 have no golden label**. I checked `X51005361912` and `X51005442322` against their images last time, not the other nine. I'd check those before quoting any HIGH precision.
+- **HIGH no longer vouches for line items:** `X51005337867`, `X51005447841` and `X51005447859` are HIGH with most or all of their lines ungrounded. DESIGN now says HIGH covers vendor, date and total only.
+- **Rules tuned on these images:** DESIGN also says the grounding rules changed after seeing this run, so the golden results weren't obtained blind.
+
+## Choices to confirm
+- **`service_charge` and `tax_rate`:** neither of your lists names them, so they stay `soft`.
+- **Per-line reasons:** `line_items.csv` has only the `grounded` yes/no column, with no reason text. I left it unchanged; adding reasons would be a new column, so say if you want it.
+- **One date still unmatched by Rev-62:** on `X51005447851` the OCR garbled the time (`30/01/20181448:23`).
+
+**Still holding MEDIUM rows** (rows affected): `NOT_GROUNDED` on the fields that stay soft (17), unparseable amounts (10), vendor disagreement (6), line arithmetic (5) and illegible fields (4).
+````
+
+### 2026-12-05 23:33:22 · PROMPT · session 4a8033d0
+
+````text
+tax_rate NOT_GROUNDED â†’ info (Revisions row, test). Full pytest, STOP.
+````
+
+### 2026-12-05 23:34:24 · REPLY · session 4a8033d0
+
+````text
+An ungrounded `tax_rate` is now `info` (Rev-64). The full suite passes: **960 passed, 1 deselected**. I made no live calls, committed nothing, and I've stopped.
+
+- **Before the code:** `1 failed, 959 passed`, the updated `tax_rate` expectation.
+- **Changed:** [grounding.py](tallyproof/validate/grounding.py), that test, Rev-64 with matching wording in SPEC Â§6.2 and Â§7, DESIGN, TRACEABILITY and the AI log.
+- **Effect on your data:** I didn't regenerate `out/`. The current CSVs have no ungrounded tax-rate finding, so none of the 45 bands should change.
+
+`service_charge` is now the only field in neither of your lists that stays `soft`.
+````

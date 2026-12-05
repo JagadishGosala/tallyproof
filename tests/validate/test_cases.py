@@ -15,7 +15,7 @@ HARD, SOFT, FAIL, INFO = Severity.HARD, Severity.SOFT, Severity.FAIL, Severity.I
 SPEC_SEVERITIES = {
     "OCR_UNAVAILABLE": SOFT,
     "NOT_GROUNDED": SOFT,
-    "LINE_ITEMS_NOT_GROUNDED": SOFT,
+    "LINE_ITEMS_NOT_GROUNDED": INFO,
     "TOTAL_UNSUPPORTED": HARD,
     "LINE_AMOUNT_MISMATCH": SOFT,
     "LINE_AMOUNT_MISSING": SOFT,
@@ -44,6 +44,7 @@ SPEC_SEVERITIES = {
     "UNREADABLE": FAIL,
     "NO_EVIDENCE": FAIL,
     "DUPLICATE": HARD,
+    "MARKER_IN_AMOUNT": INFO,
 }
 
 
@@ -71,4 +72,5 @@ def test_case_codes(name, monkeypatch):
     assert sorted(f.code for f in findings) == sorted(CASES[name].codes), [f.message for f in findings]
     for finding in findings:
         assert finding.message
-        assert finding.severity in (CATALOGUE[finding.code].severity, CATALOGUE[finding.code].key_severity)
+        spec = CATALOGUE[finding.code]
+        assert finding.severity in (spec.severity, spec.key_severity, spec.minor_severity)

@@ -6,9 +6,9 @@ from decimal import Decimal
 from tallyproof import config
 from tallyproof.dates import Ambiguous, Invalid, Valid, parse_date
 from tallyproof.models import Evidence, Finding, PrimaryExtraction
-from tallyproof.money import ParseError, format_amount, parse_rate
+from tallyproof.money import ParseError, format_amount, leading_marker, parse_rate
 from tallyproof.validate.arithmetic import terms
-from tallyproof.validate.findings import amount, make
+from tallyproof.validate.findings import LABELS, amount, make
 
 _CENT = Decimal("0.01")  # message formatting of a computed expectation
 
@@ -20,11 +20,11 @@ def currency_code(value) -> str | None:
     return config.CURRENCY_MARKERS.get(value.text.strip().upper())
 
 
-def _rate(value) -> Decimal | None:
+def _rate(value, *, summary_row: bool = False) -> Decimal | None:
     if value.text is None:
         return None
     try:
-        return parse_rate(value.text)
+        return parse_rate(value.text, zero_code=summary_row)
     except ParseError:
         return None
 
@@ -37,7 +37,7 @@ def _tax_summary(primary: PrimaryExtraction) -> list[Finding]:
     problems = []
     row_taxes = []
     for number, row in enumerate(primary.tax_summary, start=1):
-        rate, base, tax = _rate(row.rate), amount(row.base), amount(row.tax)
+        rate, base, tax = _rate(row.rate, summary_row=True), amount(row.base), amount(row.tax)
         row_taxes.append(tax)
         if rate is None or base is None or tax is None:
             continue
@@ -61,7 +61,8 @@ def _implausible(detail: str) -> list[Finding]:
 
 def _tax_rate(primary: PrimaryExtraction) -> list[Finding]:
     allowed = config.ALLOWED_TAX_RATES
-    printed_rates = [_rate(primary.tax_rate), *(_rate(row.rate) for row in primary.tax_summary)]  # Rev-25
+    row_rates = (_rate(row.rate, summary_row=True) for row in primary.tax_summary)
+    printed_rates = [_rate(primary.tax_rate), *row_rates]  # Rev-25
     for rate in printed_rates:
         if rate is not None and rate not in allowed:
             listed = ", ".join(f"{format_amount(r)}%" for r in sorted(allowed))
@@ -106,6 +107,28 @@ def _currency(primary: PrimaryExtraction) -> list[Finding]:
     return []
 
 
+def _amount_values(primary: PrimaryExtraction):
+    """(name for the message, value) for every amount the primary read."""
+    for name in ("subtotal", "discount", "service_charge", "tax", "rounding", "total", "paid", "change"):
+        yield LABELS[name].lower(), getattr(primary, name)
+    for number, row in enumerate(primary.line_items, start=1):
+        yield f"line {number} unit price", row.unit_price
+        yield f"line {number} amount", row.amount
+    for number, row in enumerate(primary.tax_summary, start=1):
+        yield f"tax summary row {number} base", row.base
+        yield f"tax summary row {number} tax", row.tax
+
+
+def _marker_in_amount(primary: PrimaryExtraction) -> list[Finding]:
+    """The prompt asks for amounts without markers; one that has it is still parsed (Rev-57)."""
+    marked = [
+        f"{label} '{value.text}'"
+        for label, value in _amount_values(primary)
+        if amount(value) is not None and leading_marker(value.text)
+    ]
+    return [make("MARKER_IN_AMOUNT", values=", ".join(marked))] if marked else []
+
+
 def _date(evidence: Evidence) -> list[Finding]:
     value = evidence.primary.date
     if value.text is None:
@@ -131,4 +154,10 @@ def _date(evidence: Evidence) -> list[Finding]:
 
 def check(evidence: Evidence) -> list[Finding]:
     primary = evidence.primary
-    return [*_tax_summary(primary), *_tax_rate(primary), *_currency(primary), *_date(evidence)]
+    return [
+        *_tax_summary(primary),
+        *_tax_rate(primary),
+        *_currency(primary),
+        *_marker_in_amount(primary),
+        *_date(evidence),
+    ]

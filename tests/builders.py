@@ -51,7 +51,7 @@ Arithmetic and plausibility (B2):
   tax_rate_implausible    11.79 + 1.18 = 12.97, no rate printed; 1.18 > 6% of 11.79 (0.71)
   tax_rate_not_allowed    the same numbers with a printed rate of 10%
   currency_not_printed    3.00 total only, no marker
-  currency_unrecognised   3.00 total only, marker $
+  currency_unrecognised   3.00 total only, marker € (not in CURRENCY_MARKERS)
   date_invalid            31/02/2018 (no 31 February in either order)
   date_future             05/03/2027, after the reference date 2026-12-05
   date_ambiguous          05/25/2018: no month 25 day-first, valid month-first
@@ -377,7 +377,7 @@ variant(
 variant(
     "line_item_not_grounded", "clean_exclusive",
     ocr_text({3: "PEN BLUE 2 x 1.50 8.00"}),
-    Band.MEDIUM, "LINE_ITEMS_NOT_GROUNDED",
+    Band.HIGH, "LINE_ITEMS_NOT_GROUNDED",
 )
 variant(
     "many_items_not_grounded", "clean_exclusive",
@@ -391,9 +391,9 @@ variant(
         ]),
         ocr_text({number: "~~~~" for number in range(3, 8)}),
     ),
-    Band.MEDIUM, "LINE_ITEMS_NOT_GROUNDED",
+    Band.HIGH, "LINE_ITEMS_NOT_GROUNDED",
 )
-variant("tax_summary_not_grounded", "zero_rated_mix", ocr_text({8: "~~~~"}), Band.MEDIUM, "NOT_GROUNDED")
+variant("tax_summary_not_grounded", "zero_rated_mix", ocr_text({8: "~~~~"}), Band.HIGH, "NOT_GROUNDED")
 variant(
     "ocr_unavailable_second_agrees", "clean_exclusive",
     evidence_with(ocr_lines=None),
@@ -517,7 +517,7 @@ variant(
 )
 variant(
     "currency_unrecognised", "parking_ticket",
-    reprinted("parking_ticket", {3: line("PARKING FEE $ 3.00", total="3.00", currency="$")}),
+    reprinted("parking_ticket", {3: line("PARKING FEE € 3.00", total="3.00", currency="€")}),
     Band.MEDIUM, "CURRENCY_UNRECOGNISED",
 )
 variant(
@@ -655,7 +655,7 @@ variant("wrapped_description", "clean_exclusive", _wrapped("L03", "L04"), Band.H
 variant(
     "wrapped_description_unrelated", "clean_exclusive",
     _wrapped("L01", "L02"),
-    Band.MEDIUM, "LINE_ITEMS_NOT_GROUNDED",
+    Band.HIGH, "LINE_ITEMS_NOT_GROUNDED",
 )
 
 
@@ -681,6 +681,21 @@ variant(
     Band.MEDIUM, "CURRENCY_NOT_PRINTED", "LINE_ITEMS_NOT_GROUNDED", "FIELD_ILLEGIBLE",
 )
 variant("smoke_like_info_only", "clean_exclusive", _no_marker, Band.HIGH, "CURRENCY_NOT_PRINTED")
+
+
+# --- Rev-57, Rev-58 ---
+#   marker_in_amount      clean_exclusive numbers; the total is read as "RM12.50"
+#   rate_without_digits   zero_rated_mix numbers; the zero row's rate is printed as ZR (0% of 3.00)
+variant(
+    "marker_in_amount", "clean_exclusive",
+    reprinted("clean_exclusive", {7: line("TOTAL RM12.50", total="RM12.50", currency="RM")}),
+    Band.HIGH, "MARKER_IN_AMOUNT",
+)
+variant(
+    "rate_without_digits", "zero_rated_mix",
+    reprinted("zero_rated_mix", {9: tax_row("ZR", "ZR/OS/EZ", "3.00", "0.00")}),
+    Band.HIGH,
+)
 
 
 # Every SPEC §6 code that is built: (a case that triggers it, a case where it is not applicable).
@@ -715,6 +730,7 @@ COVERAGE: dict[str, tuple[str, str]] = {
     "UNREADABLE": ("blank_page", "total_not_printed"),
     "NO_EVIDENCE": ("no_evidence_hallucination", "blank_page"),
     "DUPLICATE": ("duplicate", "clean_exclusive"),
+    "MARKER_IN_AMOUNT": ("marker_in_amount", "clean_exclusive"),
 }
 
 

@@ -29,6 +29,7 @@ class Spec(NamedTuple):
     severity: Severity
     template: str
     key_severity: Severity | None = None  # used where SPEC §6.6 raises the severity for a key field
+    minor_severity: Severity | None = None  # used where SPEC §6.2 lowers it for a minor field
 
 
 _FAIL, _HARD, _SOFT, _INFO = Severity.FAIL, Severity.HARD, Severity.SOFT, Severity.INFO
@@ -36,8 +37,8 @@ _FAIL, _HARD, _SOFT, _INFO = Severity.FAIL, Severity.HARD, Severity.SOFT, Severi
 CATALOGUE: dict[str, Spec] = {
     # §6.2 grounding
     "OCR_UNAVAILABLE": Spec(_SOFT, "OCR found no text, so no value could be checked against the printed text."),
-    "NOT_GROUNDED": Spec(_SOFT, "{detail}"),
-    "LINE_ITEMS_NOT_GROUNDED": Spec(_SOFT, "Line item values were not found on their cited OCR lines: {items}."),
+    "NOT_GROUNDED": Spec(_SOFT, "{detail}", minor_severity=_INFO),
+    "LINE_ITEMS_NOT_GROUNDED": Spec(_INFO, "Line item values were not found on their cited OCR lines: {items}."),
     "TOTAL_UNSUPPORTED": Spec(_HARD, "Total '{total}' {reason} and the second read did not confirm it."),
     # §6.3 arithmetic
     "LINE_AMOUNT_MISMATCH": Spec(_SOFT, "{lines}"),
@@ -52,6 +53,7 @@ CATALOGUE: dict[str, Spec] = {
     "TAX_SUMMARY_MISMATCH": Spec(_HARD, "Tax summary does not add up: {problems}."),
     "TAX_RATE_IMPLAUSIBLE": Spec(_SOFT, "{detail}"),
     "CURRENCY_NOT_PRINTED": Spec(_INFO, "No currency marker is printed on the document."),
+    "MARKER_IN_AMOUNT": Spec(_INFO, "A currency marker inside an amount was ignored: {values}."),
     "CURRENCY_UNRECOGNISED": Spec(_SOFT, "Currency marker '{text}' is not recognised."),
     "DATE_INVALID": Spec(_HARD, "Date '{text}' is not a valid date."),
     "DATE_AMBIGUOUS": Spec(
@@ -81,10 +83,10 @@ CATALOGUE: dict[str, Spec] = {
 }
 
 
-def make(code: str, *, field: str | None = None, key: bool = False, **values) -> Finding:
-    """A finding from the catalogue; `key` selects the key-field severity."""
+def make(code: str, *, field: str | None = None, key: bool = False, minor: bool = False, **values) -> Finding:
+    """A finding from the catalogue; `key` / `minor` select the key-field or minor-field severity."""
     spec = CATALOGUE[code]
-    severity = spec.key_severity if key else spec.severity
+    severity = spec.key_severity if key else spec.minor_severity if minor else spec.severity
     return Finding(code=code, severity=severity, field=field, message=spec.template.format(**values))
 
 

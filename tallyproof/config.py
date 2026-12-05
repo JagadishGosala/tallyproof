@@ -54,7 +54,13 @@ VENDOR_MATCH_MIN_RATIO = 0.80
 VENDOR_STOPWORDS = frozenset({"SDN", "BHD", "BERHAD", "M"})
 
 # --- Currency and dates (SPEC §5.4, §6.4) ---
-CURRENCY_MARKERS = {"RM": "MYR", "MYR": "MYR"}
+# "$" does not say which dollar, so it is kept as printed rather than given an ISO code (Rev-57).
+CURRENCY_MARKERS = {"RM": "MYR", "MYR": "MYR", "$": "$"}
+# Tax codes that may trail a printed amount, matched exactly (Rev-55). A code made of letters is
+# only recognised after two decimals, so a misread digit is not taken for a code (Rev-59).
+TAX_CODE_SUFFIXES = frozenset({"*", "S", "Z", "SR", "ZR", "E", "T"})
+# A tax-summary rate printed without a percentage but with this code is 0 % (Rev-56).
+ZERO_RATE_CODE = "ZR"
 # Units that may trail a printed quantity, matched case-insensitively.
 QUANTITY_UNITS = frozenset(
     {"KG", "G", "L", "ML", "PC", "PCS", "EA", "UNIT", "UNITS", "PKT", "NOS", "BOX"}

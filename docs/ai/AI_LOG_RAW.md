@@ -337,3 +337,84 @@
   - Existing formula-escape tests cover `file`, `vendor`, `description`, `review_reasons`, `date_printed` and `currency_printed`; none feeds a formula start into `duplicate_of` or the two source columns.
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
+
+### 2026-12-05 22:42 — Formula-protection test for duplicate_of and source columns
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Add the formula-protection test for duplicate_of and both source columns. Full pytest, STOP."
+- **What you produced:** `tests/test_output.py` (4 parametrised cases), `docs/TRACEABILITY.md` (REQ-39, header). Tests: 812 before, 816 passed, 1 deselected after. No code changed; no live calls.
+- **Uncertainties / assumptions you made:**
+  - The behaviour already existed, so the new test passed on first run; with the three columns removed from the escape list in memory only, its 4 cases failed.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 22:57 — D3 live sample run, limited to the first 25 images
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "Do D3 from docs/TASKS.md: `uv run tallyproof run data/receipts --out out/` live, within its budget" / "do the test only for 25 records" / "Don't change code to improve results."
+- **What you produced:** `cache/` (24 primary-v2, 24 second-v2 and OCR records), `out/receipts.csv`, `out/line_items.csv` (25 rows; `out/` is git-ignored), `docs/TRACEABILITY.md` (header note). The full run was started, stopped at the user's instruction after 24 images, then the command was run on a scratchpad copy of the first 25 images (all cache hits, no calls) and twice with `--offline`. Live calls completed: 24 `claude -p`, 24 Gemini, all successful. Bands: HIGH 1, MEDIUM 20, LOW 4, FAILED 0. No code or tests changed.
+- **Uncertainties / assumptions you made:**
+  - "25 records" read as the first 25 input files by name (24 unique images and 1 duplicate).
+  - Up to two calls may have been in progress when the run was stopped; they are not counted and left no record.
+  - Calls were counted with a `sitecustomize.py` in the scratchpad, outside the repository.
+  - The final pass took its input from a scratchpad folder, not `data/receipts`; the other 20 images were not run.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:11 — Batch D review: tax-code suffix, rate text, "$" and MARKER_IN_AMOUNT, no-digit grounding (Rev-55–Rev-58)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "parse_amount: accept a trailing tax-code suffix from a closed list in config.py" / "treat \"$\" as a recognised printed marker (record as printed)" / "Fix only if it's a matcher bug" / "Don't change band rules to get more HIGHs."
+- **What you produced:** `tallyproof/config.py`, `money.py`, `validate/{findings,plausibility,completeness,grounding}.py`; tests (`test_money`, `test_output`, `validate/*`, `builders`: 2 new variants); `docs/SPEC.md` (§1.1, §5.4, §6, §8.1, AC-26, Rev-55–Rev-58), `docs/TRACEABILITY.md`; `out/*.csv` regenerated offline for the 25 images (previous versions copied to the scratchpad). Tests: 816 before; failing run: `test_money.py` import error and 14 failed / 721 passed for the rest; 890 passed after. No live calls. Bands for the 25: before HIGH 1, MEDIUM 20, LOW 4; after HIGH 3, MEDIUM 20, LOW 2. Band rules unchanged.
+- **Uncertainties / assumptions you made:**
+  - `$` is stored as `$`, not an ISO code.
+  - Tax-code suffixes and `ZR` are matched in exact case.
+  - A suffix attached to a number can drop a misread digit (a `5` read as `S`).
+  - Changed existing expectations that contradicted the request: `SR 6%` now parses; the unrecognised-currency example is `€`.
+  - The two new HIGH rows have no golden labels and were not checked against the images.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:22 — Rulings: letter suffix after two decimals, suffix stripped in grounding, currency scoring (Rev-59–Rev-61); offline re-run of all 45
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "letter suffixes only after a well-formed 2-decimal amount" / "eval compares currency only when golden is non-null" / "re-run --offline on ALL 45 (all are cached now)"
+- **What you produced:** `tallyproof/money.py` (`strip_tax_code`), `validate/grounding.py`, `config.py` (comment); new `tallyproof/evaluation/{__init__,golden}.py` (currency rule only) and `tests/evaluation/test_golden.py`; `tests/test_money.py`, `tests/validate/test_grounding.py`; `docs/SPEC.md` (§5.4, §6.2, §9.2, Rev-59–Rev-61), `docs/TRACEABILITY.md`; `out/*.csv` regenerated offline (previous copied to the scratchpad). Tests: 890 before; failing run: `evaluation` import error and 12 failed / 902 passed; 925 passed after. No live calls. All 45: HIGH 3, MEDIUM 39, LOW 3, FAILED 0.
+- **Uncertainties / assumptions you made:**
+  - Only 24 of 44 unique images have a cached second read, not all; 20 rows carry `SECOND_READ_UNAVAILABLE`.
+  - `evaluation/` belongs to task E1; only the currency comparison was created there.
+  - Currency absent in the read with a non-null golden counts as a mismatch.
+  - `*` is not a letter code and keeps the earlier rule.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:28 — Filled the 20 missing second reads; grounding breakdown; checked two HIGH rows
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "run the live command for the 20 missing second reads (Gemini only)" / "a breakdown of NOT_GROUNDED and LINE_ITEMS_NOT_GROUNDED by field" / "Don't change rules yet."
+- **What you produced:** 20 second-v2 records in `cache/` (now 44 / 44); `out/*.csv` rewritten. Live calls: 0 `claude -p`; 24 Gemini requests (20 successful, 4 HTTP 429; two images needed a second run). All 45: HIGH 3, MEDIUM 40, LOW 2, FAILED 0; two `--offline` runs identical to the live output. No code, tests or SPEC changed.
+- **Uncertainties / assumptions you made:**
+  - Field counts include the duplicate row's copy of its original's findings.
+  - X51005442322: the year digit is faint in the image; judged 2018 from both reads, the OCR line and the 6 % GST on the receipt.
+  - X51005442322 vendor judged the right business, though the value includes the outlet name.
+  - The image checks are visual judgements, not golden labels.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:31 — Date-before-time grounding and grounding severity by field (Rev-62, Rev-63); offline re-run
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "a date value matches when it is directly followed by a time on the cited line" / "NOT_GROUNDED severity: soft for vendor, date, subtotal, tax, total; info for tax-summary, discount, currency, paid, change, rounding. LINE_ITEMS_NOT_GROUNDED becomes info" / "Arithmetic checks unchanged."
+- **What you produced:** `tallyproof/validate/grounding.py`, `findings.py`; `tests/builders.py` (4 case bands), `tests/validate/test_grounding.py`, `test_cases.py`, `tests/test_confidence.py`; `docs/SPEC.md` (§6.1, §6.2, §7, §8.2, Rev-62, Rev-63), `docs/DESIGN.md` (§11 rationale), `docs/TRACEABILITY.md`; `out/*.csv` regenerated offline (previous copied to the scratchpad). Tests: 925 before; failing run 69 failed / 891 passed; 960 passed after. No live calls. 45 rows: before HIGH 3, MEDIUM 40, LOW 2; after HIGH 15, MEDIUM 28, LOW 2.
+- **Uncertainties / assumptions you made:**
+  - `service_charge` and `tax_rate`, named in neither list, stay soft.
+  - A time is `H:MM` / `HH:MM` within 23:59; a garbled time does not count.
+  - `line_items.csv` has no reason column; "keeps per-line reasons" was read as the existing `grounded` flag.
+  - Changed existing expectations that contradicted the request: four cases MEDIUM → HIGH, `LINE_ITEMS_NOT_GROUNDED` severity.
+  - DESIGN states the rules were revised after seeing the 45-image run.
+  - 11 of the 15 HIGH rows have no golden label and were not checked in this task.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+
+### 2026-12-05 23:34 — tax_rate NOT_GROUNDED becomes info (Rev-64)
+- **Model/session:** Claude Sonnet 5.5 (claude-sonnet-5-5), continued session
+- **Prompt excerpt:** "tax_rate NOT_GROUNDED → info (Revisions row, test). Full pytest, STOP."
+- **What you produced:** `tallyproof/validate/grounding.py`; `tests/validate/test_grounding.py` (the tax_rate expectation soft → info); `docs/SPEC.md` (§6.2, §7, Rev-64), `docs/DESIGN.md`, `docs/TRACEABILITY.md`. Tests: 960 before; failing run 1 failed / 959 passed; 960 passed after. No live calls.
+- **Uncertainties / assumptions you made:**
+  - `out/*.csv` was not regenerated.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
