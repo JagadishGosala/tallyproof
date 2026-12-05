@@ -34,3 +34,13 @@
 - **Verification:** TODO (human)
 - **Corrections:** TODO (human)
 
+### 2026-12-05 20:17 — SPEC Rev-14: case `ocr_unavailable_second_agrees`
+- **Model/session:** Claude Opus 5.5 (claude-opus-5-5), continued session
+- **Prompt excerpt:** "Add a case `ocr_unavailable_second_agrees` to AC-31's family (OCR unavailable; second read agrees on vendor, date and total) expecting band MEDIUM with codes exactly [OCR_UNAVAILABLE], and record it as a SPEC §13 Revisions row."
+- **What you produced:** `docs/SPEC.md`: AC-31 gains the counter-case (MEDIUM, codes exactly [`OCR_UNAVAILABLE`], values shown); §13 row Rev-14. `docs/TRACEABILITY.md`: header revision range now Rev-01–Rev-14 (AC-31 mapping unchanged). Counts unchanged: 54 REQs, 54 ACs, 20 tasks. No code; 0 tests before / 0 after.
+- **Uncertainties / assumptions you made:**
+  - Case built from `clean_exclusive`, so the second read's currency also agrees (otherwise `CURRENCY_DISAGREES` would be added).
+  - Checked against §6–§7 that no rule change is needed: grounding is N/A without OCR, the second read confirms total so `TOTAL_UNSUPPORTED` and `NO_EVIDENCE` don't fire, and H1 fails so the band is MEDIUM.
+- **Verification:** TODO (human)
+- **Corrections:** TODO (human)
+

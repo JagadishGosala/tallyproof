@@ -139,3 +139,24 @@ Tasks per batch: A 3, B 4, C 4, D 3, E 4, F 2. Planned live `claude -p` calls ar
 - A duplicate of a FAILED file stays FAILED.
 - The remaining open questions each got the simplest option. The resolution table is in SPEC Â§12.
 ````
+
+### 2026-12-05 20:16:47 · PROMPT · session b27d52ab
+
+````text
+<ide_opened_file>The user opened the file e:\projects\<parent>\tallyproof\docs\SPEC.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Add a case `ocr_unavailable_second_agrees` to AC-31's family (OCR unavailable; second read agrees on vendor, date and total) expecting band MEDIUM with codes exactly [OCR_UNAVAILABLE], and record it as a SPEC Â§13 Revisions row.
+````
+
+### 2026-12-05 20:17:24 · REPLY · session b27d52ab
+
+````text
+I added the case to AC-31 and recorded it as Rev-14 in SPEC Â§13. Your expectation (MEDIUM, codes exactly [`OCR_UNAVAILABLE`]) already follows from the current rules, so I changed no rules.
+
+- **AC-31 ([SPEC.md:424](docs/SPEC.md#L424)):** the new case is a counter-case to the four FAILED ones. Its expectation reads: built from `clean_exclusive`, OCR unavailable, second read agrees on vendor, date and total â†’ band MEDIUM, codes exactly [`OCR_UNAVAILABLE`], with no `NO_EVIDENCE` or `TOTAL_UNSUPPORTED`, and the value cells are filled.
+- **Rev-14 (Â§13):** records the new case. Its reason is to pin the boundary of the wider `NO_EVIDENCE` rule from Rev-05.
+- **Other files:** in TRACEABILITY I only changed the header's revision range to Rev-01â€“Rev-14, since AC-31's mapping is the same. I appended an AI log entry.
+
+The case starts from `clean_exclusive` so that the second read also agrees on currency. Without that, a `CURRENCY_DISAGREES` finding would break "codes exactly".
+
+Counts are unchanged: 54 REQs, 54 ACs, 20 tasks.
+````

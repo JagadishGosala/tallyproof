@@ -1,6 +1,6 @@
 # TallyProof: traceability
 
-Updated for SPEC draft v2 (Rev-01–Rev-13; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
+Updated for SPEC draft v2 (Rev-01–Rev-14; REQ/AC ids renumbered in Rev-12). Implementation and test paths are planned; they become actual when a task lands. **Result** is filled only from an actual `uv run pytest` run, pasted verbatim (e.g. `tests/test_money.py::test_parse_amount_table PASSED`); for *(review)* ACs the human records the review outcome. **Evidence** points to that run (date, AI-log entry or output file). A cut item that is not built gets `cut` in Result.
 
 All fixtures come from `tests/builders.py`. Implementation paths are under `tallyproof/` unless they start with `tests/`, `eval/` or are repo-root files.
 
