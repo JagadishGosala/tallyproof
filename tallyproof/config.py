@@ -1,6 +1,6 @@
 """All model ids, thresholds, tolerances, paths and timeouts (REQ-51; SPEC §1.1).
 
-No other module may define these values. Constants marked `None` are fixed by a later task.
+No other module may define these values.
 """
 
 from decimal import Decimal
@@ -11,12 +11,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 # --- Ingest and preprocessing (REQ-01, REQ-04) ---
 IMAGE_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"})
 MAX_LONG_EDGE = 2576
-CROP_DARK_DELTA = None  # set in task C1 from spike C0
-CROP_MIN_DARK_FRACTION = None  # set in task C1 from spike C0
-CROP_MARGIN_FRACTION = None  # set in task C1 from spike C0
+# Part of the OCR cache key and the cache records: bump it when the preprocessing code changes.
+PREPROCESS_VERSION = "pp1"
+CROP_DARK_DELTA = 60  # grey levels below the median that count as dark (spike C0, Rev-33)
+CROP_MIN_DARK_FRACTION = 0.005
+CROP_MARGIN_FRACTION = 0.02
+CROP_EDGE_IGNORE_FRACTION = 0.01
 
 # --- OCR (REQ-07) ---
 OCR_MIN_LINE_SCORE = 0.50
+OCR_THREADS = 6  # onnxruntime intra-op threads (spike C0, Rev-36)
 
 # --- Models and backends (REQ-11, REQ-12, REQ-14, REQ-15) ---
 PRIMARY_BACKEND = "claude-code"

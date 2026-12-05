@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-CURRENT = {"primary": 1, "second": 1}
+CURRENT = {"primary": 2, "second": 2}
 
 
 def version(name: str) -> str:

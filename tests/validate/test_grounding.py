@@ -140,3 +140,45 @@ def test_not_grounded_forms(field, value, line_id):
     if field == "total":  # an ungrounded total is only NOT_GROUNDED when the second read confirms it
         evidence = second_with(total=value)(evidence)
     assert [f.field for f in grounding.check(evidence) if f.code == "NOT_GROUNDED"] == [field]
+
+
+def test_wrapped_description_is_grounded():
+    """Rev-52: the cited lines are joined with single spaces, in citation order."""
+    assert codes(case("wrapped_description")) == []
+
+
+@pytest.mark.parametrize(
+    "line_ids",
+    [
+        ("L01", "L02"),  # unrelated lines
+        ("L04", "L03"),  # the right lines in the wrong order
+        ("L03",),  # only part of it
+        ("L04",),
+    ],
+)
+def test_wrapped_description_needs_the_right_lines_in_order(line_ids):
+    evidence = case("wrapped_description")
+    row = evidence.primary.line_items[0].model_copy(
+        update={"description": cited("KINGS SAFETY SHOES KWD 805", *line_ids)}
+    )
+    assert codes(primary_with(line_items=[row])(evidence)) == ["LINE_ITEMS_NOT_GROUNDED"]
+
+
+def test_missing_ids_are_skipped_when_joining():
+    evidence = case("wrapped_description")
+    row = evidence.primary.line_items[0].model_copy(
+        update={"description": cited("KINGS SAFETY SHOES KWD 805", "L03", "L99", "L04")}
+    )
+    assert codes(primary_with(line_items=[row])(evidence)) == []
+
+
+def test_joining_does_not_merge_digits_across_lines():
+    """The single space keeps two lines apart: "12." and "50" are not 12.50."""
+    evidence = case("clean_exclusive")
+    lines = [
+        ocr.model_copy(update={"text": {"L06": "TOTAL RM 12.", "L07": "50"}.get(ocr.id, ocr.text)})
+        for ocr in evidence.ocr_lines
+    ]
+    evidence = evidence.model_copy(update={"ocr_lines": lines})
+    evidence = primary_with(total=cited("12.50", "L06", "L07"))(evidence)
+    assert "NOT_GROUNDED" in [f.code for f in grounding.check(evidence) if f.field == "total"]

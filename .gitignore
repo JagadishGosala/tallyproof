@@ -22,3 +22,5 @@ Thumbs.db
 .idea/
 
 # Keep: cache/ (model responses for offline replay), out/ (sample outputs), data/, docs/ai/, transcripts/
+
+/out/

@@ -62,11 +62,15 @@ def _matches(value: str, line: str, kind: str) -> bool:
 
 
 def is_grounded(ocr_lines: list[OcrLine] | None, value: Field, kind: str) -> bool:
-    """True when the value matches at least one valid cited line."""
+    """True when the value matches its cited lines, joined with single spaces in citation order (Rev-52).
+
+    Cited ids that do not exist are skipped.
+    """
     if value.text is None or not ocr_lines:
         return False
     by_id = {ocr.id: ocr.text for ocr in ocr_lines}
-    return any(_matches(value.text, normalise(by_id[i]), kind) for i in value.lines if i in by_id)
+    cited = [by_id[i] for i in value.lines if i in by_id]
+    return bool(cited) and _matches(value.text, normalise(" ".join(cited)), kind)
 
 
 def kind_of(name: str) -> str:

@@ -9,6 +9,8 @@ dependencies = [
     "pillow>=10.3",
     "numpy>=1.26",
     "google-genai>=1.0",
+    "rapidocr>=3.10",
+    "onnxruntime>=1.20",
 ]
 
 [project.scripts]

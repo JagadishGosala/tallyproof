@@ -78,12 +78,17 @@ clean_exclusive's: 3.00 + 8.79 = 11.79; 11.79 + 0.71 = 12.50.
   duplicate / duplicate_unreadable    same bytes as a.png
 """
 
+import io
 import json
+import shutil
 import subprocess
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import NamedTuple
+
+import numpy as np
+from PIL import Image, ImageDraw
 
 from tallyproof.models import (
     Band,
@@ -625,6 +630,34 @@ variant("duplicate", "clean_exclusive", _DUPLICATE, Band.LOW, "DUPLICATE")
 variant("duplicate_unreadable", "clean_exclusive", changes(_blank, _DUPLICATE), Band.FAILED, "UNREADABLE", "DUPLICATE")
 
 
+# --- Rev-52: values cited from several lines ---
+#   wrapped_description / wrapped_description_unrelated   1 x 170.00 = 170.00 = total
+def _wrapped(*description_lines: str) -> Change:
+    def apply(evidence: Evidence) -> Evidence:
+        built = from_lines([
+            line("OJC MARKETING SDN BHD", vendor="OJC MARKETING SDN BHD"),
+            line("02/01/2019", date="02/01/2019"),
+            line("KINGS SAFETY"),
+            line("SHOES KWD 805"),
+            item(None, "1", "170.00", "170.00"),  # quantity and price on the next line
+            line("TOTAL RM 170.00", total="170.00", currency="RM"),
+        ])
+        row = built.primary.line_items[0].model_copy(
+            update={"description": cited("KINGS SAFETY SHOES KWD 805", *description_lines)}
+        )
+        return primary_with(line_items=[row])(built)
+
+    return apply
+
+
+variant("wrapped_description", "clean_exclusive", _wrapped("L03", "L04"), Band.HIGH)
+variant(
+    "wrapped_description_unrelated", "clean_exclusive",
+    _wrapped("L01", "L02"),
+    Band.MEDIUM, "LINE_ITEMS_NOT_GROUNDED",
+)
+
+
 # Every SPEC §6 code that is built: (a case that triggers it, a case where it is not applicable).
 COVERAGE: dict[str, tuple[str, str]] = {
     "OCR_UNAVAILABLE": ("ocr_unavailable_second_agrees", "clean_exclusive"),
@@ -748,3 +781,91 @@ def extraction_request(folder: Path, role: str = "primary", layout: str | None =
     }
     values.update(updates)
     return ExtractionRequest(**values)
+
+
+# --- Images and ingest (batch C) ---
+A4 = (2480, 3508)  # at 300 dpi
+BLOCK = (600, 1800)  # the receipt-sized dark block centred on the page
+
+
+def _page_with_block() -> Image.Image:
+    page = Image.new("RGB", A4, "white")
+    left, top = (A4[0] - BLOCK[0]) // 2, (A4[1] - BLOCK[1]) // 2
+    ImageDraw.Draw(page).rectangle((left, top, left + BLOCK[0] - 1, top + BLOCK[1] - 1), fill=(20, 20, 20))
+    return page
+
+
+def image(kind: str, size: tuple[int, int] | None = None) -> Image.Image:
+    """Pillow images: receipt, blank, noise, page_with_block, page_with_edge_line, exif6 (SPEC §11)."""
+    if kind == "blank":
+        return Image.new("RGB", size or (800, 600), "white")
+    if kind == "noise":
+        width, height = size or (400, 600)
+        pixels = np.random.default_rng(7).integers(0, 256, (height, width, 3), dtype=np.uint8)
+        return Image.fromarray(pixels)
+    if kind == "receipt":
+        width, height = size or (400, 600)
+        page = Image.new("RGB", (width, height), "white")
+        draw = ImageDraw.Draw(page)
+        for row in range(10):
+            top = 60 + row * 40
+            draw.rectangle((50, top, width - 50, top + 12), fill=(30, 30, 30))
+        return page
+    if kind == "page_with_block":
+        return _page_with_block()
+    if kind == "page_with_edge_line":
+        page = _page_with_block()
+        ImageDraw.Draw(page).rectangle((0, 0, 2, A4[1] - 1), fill="black")  # a scanner line
+        return page
+    if kind == "exif6":  # stored landscape, to be shown rotated by 90 degrees
+        stored = Image.new("RGB", size or (800, 600), (210, 210, 210))
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        buffer = io.BytesIO()
+        stored.save(buffer, format="JPEG", exif=exif)
+        buffer.seek(0)
+        return Image.open(buffer)
+    raise ValueError(kind)
+
+
+def save_image(folder: Path, name: str, kind: str, size: tuple[int, int] | None = None) -> Path:
+    path = Path(folder) / name
+    picture = image(kind, size)
+    options = {"exif": picture.getexif()} if kind == "exif6" else {}
+    picture.save(path, **options)
+    return path
+
+
+def ingest_folder(tmp: Path) -> Path:
+    """The e2e input files without cache records: images, a duplicate, a corrupt file, notes and a PDF."""
+    folder = Path(tmp) / "input"
+    folder.mkdir()
+    save_image(folder, "a.png", "receipt")
+    save_image(folder, "b.png", "receipt", (420, 600))
+    save_image(folder, "c.png", "receipt", (440, 600))
+    shutil.copyfile(folder / "a.png", folder / "dup_of_a.png")
+    (folder / "corrupt.png").write_bytes(b"this is not an image")
+    (folder / "notes.txt").write_text("not a document", encoding="utf-8")
+    (folder / "scan.pdf").write_bytes(b"%PDF-1.4 not really")
+    return folder
+
+
+# --- OCR (batch C) ---
+def ocr_item(text: str, top: float, left: float = 10, score: float = 0.9):
+    """(four corner points, text, score), as an OCR engine reports one line."""
+    box = [[left, top], [left + 100, top], [left + 100, top + 15], [left, top + 15]]
+    return (box, text, score)
+
+
+class FakeOcr:
+    """An injectable OCR engine."""
+
+    def __init__(self, items=(), error: Exception | None = None, version: str = "9.9.9"):
+        self.items, self.error, self.version = list(items), error, version
+        self.calls = []
+
+    def __call__(self, array):
+        self.calls.append(array)
+        if self.error:
+            raise self.error
+        return list(self.items)

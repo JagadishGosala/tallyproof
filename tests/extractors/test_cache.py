@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -122,13 +123,13 @@ def test_prompt_version_is_part_of_the_key(tmp_path, monkeypatch):
     """AC-19 (key part): a new prompt version misses the old record and writes its own."""
     cache_dir = tmp_path / "c"
     CachedExtractor(FakeExtractor(), cache_dir).extract(extraction_request(tmp_path))
-    monkeypatch.setitem(prompts.CURRENT, "primary", 2)
-    assert prompts.version("primary") == "primary-v2"
+    monkeypatch.setitem(prompts.CURRENT, "primary", 3)
+    assert prompts.version("primary") == "primary-v3"
     request = extraction_request(tmp_path, prompt_version=prompts.version("primary"), prompt_text="v2 text")
     with pytest.raises(ExtractionError):
         ReplayExtractor("claude-code", "sonnet", cache_dir).extract(request)
     CachedExtractor(FakeExtractor(), cache_dir).extract(request)
-    assert sorted(p.name.split("__")[1] for p in cache_dir.iterdir()) == ["primary-v1", "primary-v2"]
+    assert sorted(p.name.split("__")[1] for p in cache_dir.iterdir()) == ["primary-v1", "primary-v3"]
 
 
 def test_write_is_atomic(tmp_path, monkeypatch):
@@ -232,7 +233,7 @@ def test_ocr_error_is_not_cached(tmp_path):
 @pytest.mark.parametrize("name", ["primary", "second"])
 def test_prompts_are_versioned_files(name):
     """REQ-21, REQ-33: current version in the registry; no prompt asks for a confidence."""
-    assert prompts.version(name) == f"{name}-v1"
+    assert prompts.version(name) == f"{name}-v2"
     text = prompts.text(name)
     assert "not_printed" in text and "partly_legible" in text
     assert "confiden" not in text.lower() and "certain" not in text.lower()
@@ -295,6 +296,8 @@ def test_constants_that_do_not_affect_the_lines_keep_the_ocr_key(monkeypatch):
 
 # sha256 of each prompt version's text. A changed prompt gets a new version and a new entry here.
 PROMPT_HASHES = {
+    "primary-v2": "6e69840849327f24977c4493e0bee2abfee20c3cadea826527f911bc2d045b2f",
+    "second-v2": "a364738db3d6a254c884fc112fc769c40258dde5bdf84e228f6d942ab38b92b3",
     "primary-v1": "ec5c72f2acc5086aa5b3a16b1efccf0b0d68f52950ed902100aa79ce4ac60073",
     "second-v1": "262aadd923b8419b73208b0c0607eb993bf638c1dc306ab3e6f403aea9be480d",
 }
@@ -318,6 +321,7 @@ Field definitions
 - tax: the total tax amount printed (GST/SST), also when prices include it ("GST Included 0.45").
 - total: the final amount payable, after discount, service charge, tax and rounding ("Amount Due", "Net Total", "Grand Total", "Total Incl. GST", or the last total line). Not the amount paid and not the change.
 - currency: the currency marker exactly as printed (e.g. "RM") if one is printed anywhere; otherwise null with not_printed.
+- If an item name is printed on its own line and its quantity/price follow on the next line, that is ONE line item, not two — also when the quantity/price line repeats the item name.
 """
 
 
@@ -356,3 +360,11 @@ COMPONENT_RULE = (
 @pytest.mark.parametrize("name", ["primary", "second"])
 def test_both_prompts_state_the_component_rule(name):
     assert prompts.text(name).count(COMPONENT_RULE) == 1
+
+
+@pytest.mark.parametrize("version", ["primary-v1", "second-v1", "primary-v2", "second-v2"])
+def test_every_version_file_is_unchanged(version):
+    """v1 was used live: its text stays as cached responses saw it."""
+    name, number = version.split("-v")
+    path = Path(prompts.__file__).parent / f"{name}_v{number}.md"
+    assert hashlib.sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest() == PROMPT_HASHES[version]
